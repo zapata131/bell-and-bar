@@ -1,0 +1,14 @@
+{
+  "name": "Bell & Bar",
+  "short_name": "Bell & Bar",
+  "description": "Minimal offline gym workout tracker",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0a",
+  "theme_color": "#0b0b0a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
