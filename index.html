@@ -345,8 +345,13 @@ function session(m, d){
       s.ex[ex.id] = {unit: ex.unit, note: l && l.note && ex.seed ? ex.note || l.note : ex.note, rest: ex.rest, rows};
     });
   }else if(!s){
-    const dur = (d.dur || 20) * 60;
-    s = S.sessions[d.id] = {started: Date.now(), dur, left: dur, endAt: null, fired: {}, rounds: 0, checks: {}, partial: '', weight: ''};
+    const dur = (d.dur || 20) * 60, l = lastAmrap(d);
+    const pm = l && l.weight ? String(l.weight).match(/([\d.]+)\s*(lbs|kg)?/i) : null;
+    s = S.sessions[d.id] = {started: Date.now(), dur, left: dur, endAt: null, fired: {}, rounds: 0, checks: {}, partial: '', w: pm ? parseFloat(pm[1]) : 0, unit: pm && pm[2] ? pm[2].toLowerCase() : 'kg', note: (l && l.note) || ''};
+  }
+  if(m.type === 'amrap' && s.w == null){
+    const pm = s.weight ? String(s.weight).match(/([\d.]+)\s*(lbs|kg)?/i) : null;
+    s.w = pm ? parseFloat(pm[1]) : 0; s.unit = pm && pm[2] ? pm[2].toLowerCase() : 'kg'; s.note = s.note || '';
   }
   return s;
 }
@@ -599,8 +604,12 @@ function amrap(m, d){
   <ul class="todo">${items}</ul>
   <div class="rounds"><button class="round" data-a="round"><span class="big">${s.rounds}</span><span class="sub">+1 Round</span></button>
   <button class="minus" data-a="unround" aria-label="Remove one round" ${s.rounds ? '' : 'disabled'}>−1</button></div>
-  ${l ? `<div class="dim small">Last: <span class="num">${l.rounds}${l.partial ? ' + ' + esc(l.partial) : ''}</span> rounds${l.weight ? ' · ' + esc(l.weight) : ''} · ${dateStr(l.ts)}</div>` : ''}
-  <div class="row2" style="margin-top:16px"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Weight(s) used" value="${esc(s.weight)}" data-in="aw"></div>
+  ${l ? `<div class="dim small">Last: <span class="num">${l.rounds}${l.partial ? ' + ' + esc(l.partial) : ''}</span> rounds${l.weight ? ' · ' + esc(l.weight) : ''}${l.note ? ' · ' + esc(l.note) : ''} · ${dateStr(l.ts)}</div>` : ''}
+  <div class="row2" style="margin-top:16px;align-items:center">
+    <div class="stp"><button data-a="awadj" data-s="-1">−</button><input class="num" inputmode="decimal" placeholder="0" value="${s.w ? fmtN(s.w) : ''}" data-in="aw" aria-label="Weight"><button data-a="awadj" data-s="1">+</button></div>
+    <div class="seg">${['kg', 'lbs'].map(u => `<button class="${(s.unit || 'kg') === u ? 'on' : ''}" data-a="awunit" data-u="${u}">${u}</button>`).join('')}</div>
+  </div>
+  <div class="row2" style="margin-top:0"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Note (e.g. 16/20 kg)" value="${esc(s.note || '')}" data-in="anote"></div>
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
@@ -709,15 +718,20 @@ const METRICS = [['e1', 'e1RM'], ['top', 'Top'], ['vol', 'Volume'], ['reps', 'Re
 function exDetail(){
   if(ui.exView.amrap){
     const k = ui.exView.k, pts = S.history.filter(h => h.type === 'amrap' && (h.dayId === k || key(h.dayName) === k));
-    const items = pts.map(p => ({lab: dateStr(p.ts).replace(/ \d{4}$/, ''), v: p.rounds, tip: dateStr(p.ts)}));
+    const numW = p => { const m = p.weight && String(p.weight).match(/[\d.]+/); return m ? parseFloat(m[0]) : 0; };
+    const am = ui.cm === 'aw' ? 'aw' : 'rd';
+    const hasW = pts.some(p => numW(p) > 0);
+    const items = pts.map(p => ({lab: dateStr(p.ts).replace(/ \d{4}$/, ''), v: am === 'aw' ? numW(p) : p.rounds, tip: dateStr(p.ts)}));
     const sel = items.length ? Math.min(ui.cp == null ? items.length - 1 : ui.cp, items.length - 1) : -1;
     const f = items.length ? items[0].v : 0, l = items.length ? items[items.length - 1].v : 0, best = items.length ? Math.max(...items.map(i => i.v)) : 0, d = l - f;
-    const dTxt = items.length > 1 ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' rds' : '–';
-    const stats = `<div class="stats"><div><span class="label">Change</span><span class="v">${dTxt}</span></div><div><span class="label">Best</span><span class="v">${best} rds</span></div><div><span class="label">Sessions</span><span class="v">${items.length}</span></div></div>`;
-    const chart = items.length ? `<div class="rd"><span class="dim">${items[sel].tip}</span><span><b>${items[sel].v}</b> <span class="dim">rounds</span></span></div>` + chartSvg(items, 'bar', sel, 'cpt', true) : '';
+    const unitTxt = am === 'aw' ? 'kg' : 'rds';
+    const dTxt = items.length > 1 ? (d > 0 ? '+' : d < 0 ? '−' : '') + fmtV(Math.abs(d)) + ' ' + unitTxt : '–';
+    const stats = `<div class="stats"><div><span class="label">Change</span><span class="v">${dTxt}</span></div><div><span class="label">Best</span><span class="v">${fmtV(best)} ${unitTxt}</span></div><div><span class="label">Sessions</span><span class="v">${items.length}</span></div></div>`;
+    const chart = items.length ? `<div class="rd"><span class="dim">${items[sel].tip}</span><span><b>${fmtV(items[sel].v)}</b> <span class="dim">${am === 'aw' ? 'weight' : 'rounds'}</span></span></div>` + chartSvg(items, am === 'aw' ? 'line' : 'bar', sel, 'cpt', am !== 'aw') : '';
     const rows = pts.slice().reverse().map(p => `<tr><td>${dateStr(p.ts)}</td><td class="num">${p.rounds}${p.partial ? '+' + esc(p.partial) : ''} rds</td><td class="num">${esc(p.weight || '–')}</td></tr>`).join('');
     return `<button class="link" data-a="exback">← History</button><div class="h2" style="margin-top:0">${esc(ui.exView.n)}</div>
-    <div class="label">Rounds per session</div>${stats}${chart}<table><tr><th>Date</th><th>Rounds</th><th>Weight</th></tr>${rows}</table>`;
+    ${hasW ? `<div class="seg" style="margin-bottom:10px"><button class="${am === 'rd' ? 'on' : ''}" data-a="cm" data-m="rd">Rounds</button><button class="${am === 'aw' ? 'on' : ''}" data-a="cm" data-m="aw">Weight</button></div>` : ''}
+    <div class="label">${am === 'aw' ? 'Weight used' : 'Rounds per session'}</div>${stats}${chart}<table><tr><th>Date</th><th>Rounds</th><th>Weight</th></tr>${rows}</table>`;
   }
   const k = ui.exView.k, pts = [];
   S.history.forEach(h => { if(h.type !== 'strength') return;
@@ -837,6 +851,8 @@ document.addEventListener('click', e => {
     case 'tick': sess.checks[D.e] = !sess.checks[D.e]; break;
     case 'round': sess.rounds++; sess.checks = {}; cue('round'); break;
     case 'unround': sess.rounds = Math.max(0, sess.rounds - 1); break;
+    case 'awadj': sess.w = Math.max(0, Math.round(((+sess.w || 0) + (+D.s) * stepFor(sess.unit || 'kg')) * 100) / 100); break;
+    case 'awunit': sess.unit = D.u; break;
 
     /* rest bar */
     case 'rest+': if(ui.rest){ ui.rest.end += 15000; ui.rest.total += 15; } return;
@@ -902,7 +918,8 @@ document.addEventListener('input', e => {
     case 'note': sess.ex[D.e].note = t.value; break;
     case 'dur': { const v = Math.max(1, parseInt(t.value, 10) || 20); sess.dur = v * 60; sess.left = sess.dur; sess.fired = {}; d.dur = v; $('#clock').textContent = mmss(sess.left); break; }
     case 'partial': sess.partial = t.value; break;
-    case 'aw': sess.weight = t.value; break;
+    case 'aw': sess.w = parseFloat(t.value.replace(',', '.')) || 0; break;
+    case 'anote': sess.note = t.value; break;
     case 'mname': m.name = t.value; break;
     case 'dname': find(m, D.d).name = t.value; break;
     case 'ddur': find(m, D.d).dur = Math.max(1, parseInt(t.value, 10) || 20); delete S.sessions[D.d]; break;
@@ -937,8 +954,9 @@ function finish(m, d, s){
     S.history.push({id: uid(), ts, type: 'strength', modeId: m.id, modeName: m.name, dayId: d.id, dayName: d.name, entries});
     if(m.days.length >= 2) S.sel[m.id] = m.days[(m.days.indexOf(d) + 1) % m.days.length].id;
   }else{
+    const wStr = s.w > 0 ? `${fmtN(s.w)} ${s.unit || 'kg'}` : '';
     S.history.push({id: uid(), ts, type: 'amrap', modeId: m.id, modeName: m.name, dayId: d.id, dayName: d.name,
-      rounds: s.rounds, partial: s.partial, weight: s.weight, dur: s.dur, elapsed: s.dur - s.left, items: d.exercises.map(x => x.name)});
+      rounds: s.rounds, partial: s.partial, weight: wStr, note: s.note || '', dur: s.dur, elapsed: s.dur - s.left, items: d.exercises.map(x => x.name)});
   }
   delete S.sessions[d.id]; stopRest(); ui.open = null;
   save(); render(); toast('Logged');
