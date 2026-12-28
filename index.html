@@ -139,7 +139,12 @@ input:focus,select:focus{border-color:var(--dim)}
 .logb{padding:0 0 14px 66px;font-size:14px}
 .logb .ln{display:flex;justify-content:space-between;gap:8px;min-height:36px;align-items:center}
 .logb .ln button{text-align:left;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
-.spark{width:100%;height:90px;margin:8px 0 4px}
+.prog{display:grid;grid-template-columns:1fr auto 64px;gap:12px;align-items:center;width:100%;min-height:64px;border-bottom:1px solid var(--line);text-align:left}
+.prog .d{font-size:13px;color:var(--dim);margin-top:2px}
+.prog .dl{font-family:var(--mono);font-size:14px;text-align:right}
+.prog .dl.up{color:var(--acc)}
+.pr{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:1px 4px;margin-left:6px;vertical-align:middle}
+.msp{width:64px;height:24px;display:block}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{font-weight:400;text-align:left;color:var(--dim);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:6px 0}
 td{padding:9px 0;border-top:1px solid var(--line)}
@@ -285,7 +290,7 @@ function load(){
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Storage full or blocked'); } }
 
 /* Transient UI state (not persisted). */
-const ui = {ill: null, tab: 'train', open: null, edit: false, exView: null, cm: 'e1', cp: null, openLog: null, rest: null};
+const ui = {ill: null, tab: 'train', htab: 'prog', open: null, edit: false, exView: null, cm: 'e1', cp: null, openLog: null, rest: null};
 
 /* ---------- 2. HELPERS ---------- */
 const $ = s => document.querySelector(s);
@@ -546,7 +551,7 @@ function strength(m, d){
         </div>`).join('')}
         <div class="row2">
           <div class="seg">${UNITS.map(u => `<button class="${st.unit === u ? 'on' : ''}" data-a="unit" data-e="${ex.id}" data-u="${u}">${u}</button>`).join('')}</div>
-          <select data-in="rest" data-e="${ex.id}" aria-label="Rest">${[60, 90, 120, 180].map(v => `<option value="${v}" ${st.rest == v ? 'selected' : ''}>Rest ${v}s</option>`).join('')}</select>
+          <select data-in="rest" data-e="${ex.id}" aria-label="Rest">${[60, 90, 120, 150, 180].map(v => `<option value="${v}" ${st.rest == v ? 'selected' : ''}>Rest ${v}s</option>`).join('')}</select>
         </div>
         <input placeholder="Note (e.g. 2×20 kg)" value="${esc(st.note)}" data-in="note" data-e="${ex.id}">
         <div class="tools"><button class="btn" data-a="addset" data-e="${ex.id}">+ Set</button><button class="btn" data-a="rmset" data-e="${ex.id}">− Set</button></div>
@@ -577,8 +582,54 @@ function amrap(m, d){
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
+function miniSpark(vs){
+  if(vs.length < 2) return '<span class="dim small num" style="text-align:right">1×</span>';
+  const lo = Math.min(...vs), hi = Math.max(...vs), rg = (hi - lo) || 1, W = 64, H = 24;
+  const pts = vs.map((v, i) => `${(3 + i * (W - 6) / (vs.length - 1)).toFixed(1)},${(H - 4 - (v - lo) / rg * (H - 8)).toFixed(1)}`).join(' ');
+  const last = pts.split(' ').pop().split(',');
+  return `<svg class="msp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/><circle cx="${last[0]}" cy="${last[1]}" r="2.2" fill="var(--acc)"/></svg>`;
+}
+function progList(){
+  const exMap = new Map(), amMap = new Map();
+  S.history.forEach(h => {
+    if(h.type === 'amrap'){
+      const k = h.dayId || key(h.dayName);
+      if(!amMap.has(k)) amMap.set(k, {k, n: h.dayName, m: h.modeName, pts: []});
+      amMap.get(k).pts.push({ts: h.ts, r: h.rounds + (parseInt(h.partial, 10) ? 0.5 : 0), raw: h.rounds, part: h.partial, wt: h.weight});
+    }else h.entries.forEach(e => {
+      const k = key(e.name);
+      const best = e.sets.reduce((b, s) => e1rm(s.w, s.r) > e1rm(b.w, b.r) ? s : b, e.sets[0] || {w: 0, r: 0});
+      if(!exMap.has(k)) exMap.set(k, {k, n: e.name, unit: e.unit, pts: []});
+      const o = exMap.get(k); o.unit = e.unit;
+      o.pts.push({ts: h.ts, e1: e1rm(best.w, best.r), w: best.w, r: best.r});
+    });
+  });
+  const exRows = [...exMap.values()].sort((a, b) => b.pts.length - a.pts.length || b.pts[b.pts.length - 1].ts - a.pts[a.pts.length - 1].ts).map(o => {
+    const f = o.pts[0].e1, l = o.pts[o.pts.length - 1], pct = (o.pts.length > 1 && f > 0) ? Math.round((l.e1 - f) / f * 100) : null;
+    const u = o.unit === 'res' ? '' : ' ' + o.unit;
+    const dl = pct == null ? '–' : (pct > 0 ? `+${pct}%` : pct < 0 ? `${pct}%` : '0%');
+    return `<button class="prog" data-a="exview" data-k="${esc(o.k)}" data-n="${esc(o.n)}"><span>${esc(o.n)}<div class="d num">${fmtN(l.w)}×${l.r}${u} · e1RM ${fmtV(l.e1)}${u} · ${o.pts.length}×</div></span><span class="dl ${pct > 0 ? 'up' : ''}">${dl}</span>${miniSpark(o.pts.map(p => p.e1))}</button>`;
+  }).join('');
+  const amRows = [...amMap.values()].map(o => {
+    const f = o.pts[0].raw, l = o.pts[o.pts.length - 1], d = l.raw - f;
+    const dl = o.pts.length > 1 ? (d > 0 ? `+${d} rds` : d < 0 ? `${d} rds` : '0') : '–';
+    return `<button class="prog" data-a="amview" data-k="${esc(o.k)}" data-n="${esc(o.n)}"><span>${esc(o.n)}<div class="d num">${l.raw}${l.part ? '+' + esc(l.part) : ''} rds${l.wt ? ' · ' + esc(l.wt) : ''} · ${o.pts.length}×</div></span><span class="dl ${d > 0 ? 'up' : ''}">${dl}</span>${miniSpark(o.pts.map(p => p.raw))}</button>`;
+  }).join('');
+  return (exRows ? `<div class="label" style="margin:14px 0 4px">Strength · tap for full chart</div>${exRows}` : '') +
+         (amRows ? `<div class="label" style="margin:18px 0 4px">AMRAP Circuits</div>${amRows}` : '');
+}
 function history(){
   if(!S.history.length) return '<div class="empty">Nothing logged yet.<br>Finish a workout and it shows up here.</div>';
+  const sw = `<div class="seg" style="margin-bottom:12px"><button class="${ui.htab === 'prog' ? 'on' : ''}" data-a="htab" data-t="prog">Progression</button><button class="${ui.htab === 'log' ? 'on' : ''}" data-a="htab" data-t="log">Log</button></div>`;
+  if(ui.htab === 'prog') return `<div class="h2">History</div>${sw}${progList()}`;
+  const bestSoFar = {};
+  const prs = new Set();
+  S.history.forEach(h => { if(h.type !== 'strength') return;
+    h.entries.forEach(e => {
+      const k = key(e.name), mx = Math.max(0, ...e.sets.map(s => e1rm(s.w, s.r)));
+      if(mx > (bestSoFar[k] || 0)){ if(bestSoFar[k]) prs.add(h.id + ':' + k); bestSoFar[k] = mx; }
+    });
+  });
   const rows = S.history.slice().reverse().map(h => {
     const open = ui.openLog === h.id;
     let sum, body = '';
@@ -587,13 +638,13 @@ function history(){
       body = `<div class="ln"><span>${mmss(h.elapsed || h.dur)} of ${mmss(h.dur)}</span><span class="dim">${esc(h.weight || '')}</span></div>` + (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
     }else{
       sum = h.entries.reduce((a, e) => a + e.sets.length, 0) + ' sets';
-      body = h.entries.map(e => `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}</button><span class="num dim">${e.sets.map(s => fmtN(s.w) + '×' + s.r).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`).join('');
+      body = h.entries.map(e => `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(h.id + ':' + key(e.name)) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => fmtN(s.w) + '×' + s.r).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`).join('');
     }
     if(open) body += `<div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>`;
     const d = new Date(h.ts);
     return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, {day: '2-digit'})}<br>${d.toLocaleDateString(undefined, {month: 'short'}).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${sum}</span></button>${open ? `<div class="logb">${body}</div>` : ''}</div>`;
   }).join('');
-  return `<div class="h2">History</div>` + weekChart() + rows;
+  return `<div class="h2">History</div>${sw}` + weekChart() + rows;
 }
 
 const niceStep = r => { const e = Math.pow(10, Math.floor(Math.log10(r))), f = r / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
@@ -634,6 +685,18 @@ function weekChart(){
 }
 const METRICS = [['e1', 'e1RM'], ['top', 'Top'], ['vol', 'Volume'], ['reps', 'Reps']];
 function exDetail(){
+  if(ui.exView.amrap){
+    const k = ui.exView.k, pts = S.history.filter(h => h.type === 'amrap' && (h.dayId === k || key(h.dayName) === k));
+    const items = pts.map(p => ({lab: dateStr(p.ts).replace(/ \d{4}$/, ''), v: p.rounds, tip: dateStr(p.ts)}));
+    const sel = items.length ? Math.min(ui.cp == null ? items.length - 1 : ui.cp, items.length - 1) : -1;
+    const f = items.length ? items[0].v : 0, l = items.length ? items[items.length - 1].v : 0, best = items.length ? Math.max(...items.map(i => i.v)) : 0, d = l - f;
+    const dTxt = items.length > 1 ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' rds' : '–';
+    const stats = `<div class="stats"><div><span class="label">Change</span><span class="v">${dTxt}</span></div><div><span class="label">Best</span><span class="v">${best} rds</span></div><div><span class="label">Sessions</span><span class="v">${items.length}</span></div></div>`;
+    const chart = items.length ? `<div class="rd"><span class="dim">${items[sel].tip}</span><span><b>${items[sel].v}</b> <span class="dim">rounds</span></span></div>` + chartSvg(items, 'bar', sel, 'cpt', true) : '';
+    const rows = pts.slice().reverse().map(p => `<tr><td>${dateStr(p.ts)}</td><td class="num">${p.rounds}${p.partial ? '+' + esc(p.partial) : ''} rds</td><td class="num">${esc(p.weight || '–')}</td></tr>`).join('');
+    return `<button class="link" data-a="exback">← History</button><div class="h2" style="margin-top:0">${esc(ui.exView.n)}</div>
+    <div class="label">Rounds per session</div>${stats}${chart}<table><tr><th>Date</th><th>Rounds</th><th>Weight</th></tr>${rows}</table>`;
+  }
   const k = ui.exView.k, pts = [];
   S.history.forEach(h => { if(h.type !== 'strength') return;
     h.entries.forEach(e => { if(key(e.name) !== k) return;
@@ -688,7 +751,7 @@ function editor(){
         <div><label>Reps</label><input class="num" value="${esc(ex.reps)}" data-in="ef" data-f="reps" data-d="${d.id}" data-e="${ex.id}"></div>
         <div><label>Weight</label><input class="num" inputmode="decimal" value="${fmtN(ex.weight)}" data-in="ef" data-f="weight" data-d="${d.id}" data-e="${ex.id}"></div>
         <div><label>Unit</label><select data-in="ef" data-f="unit" data-d="${d.id}" data-e="${ex.id}">${UNITS.map(u => `<option ${ex.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
-        <div><label>Rest</label><select data-in="ef" data-f="rest" data-d="${d.id}" data-e="${ex.id}">${[60, 90, 120, 180].map(v => `<option ${ex.rest == v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div><label>Rest</label><select data-in="ef" data-f="rest" data-d="${d.id}" data-e="${ex.id}">${[60, 90, 120, 150, 180].map(v => `<option ${ex.rest == v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       </div>` : ''}</div>`).join('')}
     <div class="btnrow"><button class="btn" data-a="eadd" data-d="${d.id}">+ Exercise</button></div></div>`).join('');
   return `<div class="ed"><div class="modebar"><span class="label">Editing program</span><button class="link acc" data-a="editdone">Done</button></div>
@@ -755,11 +818,13 @@ document.addEventListener('click', e => {
     case 'restx': stopRest(); return;
 
     /* history */
+    case 'htab': ui.htab = D.t; break;
     case 'log': ui.openLog = ui.openLog === D.id ? null : D.id; break;
     case 'dellog': S.history = S.history.filter(h => h.id !== D.id); break;
     case 'cm': ui.cm = D.m; ui.cp = null; break;
     case 'cpt': ui.cp = +D.i; break;
     case 'exview': ui.cp = null; ui.exView = {k: D.k, n: D.n}; window.scrollTo(0, 0); break;
+    case 'amview': ui.cp = null; ui.exView = {k: D.k, n: D.n, amrap: true}; window.scrollTo(0, 0); break;
     case 'exback': ui.exView = null; break;
 
     /* data */
