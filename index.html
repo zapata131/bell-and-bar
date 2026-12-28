@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bell &amp; Bar</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 /* ============ Tokens ============
    One accent (dried sage). Used only for: done sets, running timers, active selection. */
 :root{
-  --bg:#0b0b0a; --raise:#141413; --line:#262622; --ink:#ecebe4; --dim:#8c8b82; --faint:#55554e;
+  --bg:#0b0b0a; --raise:#141413; --line:#262622; --ink:#ecebe4; --dim:#8c8b82; --faint:#737269;
   --acc:#b9c46a; --acc-ink:#12140a; --danger:#c9715f;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --sans:-apple-system,"Helvetica Neue","Segoe UI",Roboto,sans-serif;
@@ -59,7 +59,7 @@ input:focus,select:focus{border-color:var(--dim)}
 .qm{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;color:var(--dim);font-size:15px;font-family:var(--mono)}
 .qm.on{border-color:var(--acc);color:var(--acc)}
 .ill{margin:0 0 14px;display:flex;justify-content:center}
-.ill img{display:block;width:100%;max-width:360px;height:auto;aspect-ratio:1/1;background:#ece9e1;border:1px solid var(--line);border-radius:12px}
+.ill img{display:block;width:100%;max-width:220px;height:auto;aspect-ratio:1/1;background:#ece9e1;border:1px solid var(--line);border-radius:12px;filter:brightness(.92)}
 .ill .none{color:var(--dim);font-size:13px;padding:6px 0}
 .ch{display:block;width:100%;height:auto;margin:6px 0 4px;user-select:none;-webkit-user-select:none}
 .ch text{fill:var(--dim);font-family:var(--mono);font-size:9px}
@@ -106,7 +106,7 @@ input:focus,select:focus{border-color:var(--dim)}
 .finish{margin-top:22px}
 
 /* ---- AMRAP ---- */
-.clock{font-family:var(--mono);font-size:min(24vw,128px);font-weight:300;letter-spacing:-.04em;line-height:1;text-align:center;padding:22px 0 14px;font-variant-numeric:tabular-nums}
+.clock{font-family:var(--mono);font-size:min(22vw,112px);font-weight:300;letter-spacing:-.04em;line-height:1;text-align:center;padding:14px 0 10px;font-variant-numeric:tabular-nums}
 .clock.run{color:var(--acc)}
 .clock.end{color:var(--danger)}
 .ctrl{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
@@ -115,7 +115,7 @@ input:focus,select:focus{border-color:var(--dim)}
 .todo{margin:18px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .todo li{border-bottom:1px solid var(--line)}
 .trow{display:flex;align-items:center;gap:4px}
-.todo .tk{display:flex;gap:14px;align-items:center;flex:1;min-height:52px;text-align:left;font-size:18px}
+.todo .tk{display:flex;gap:14px;align-items:center;flex:1;min-height:44px;text-align:left;font-size:17px}
 .todo .bx{flex:none;width:24px;height:24px;border:1.5px solid var(--faint);border-radius:5px}
 .todo .tk.on .bx{background:var(--acc);border-color:var(--acc)}
 .todo .tk.on{color:var(--faint);text-decoration:line-through}
@@ -152,9 +152,11 @@ td:not(:first-child),th:not(:first-child){text-align:right}
 .field .label{display:block;margin-bottom:6px}
 .dayed{border:1px solid var(--line);border-radius:10px;padding:12px;margin:16px 0}
 .exed{padding:12px 0;border-top:1px solid var(--line)}
-.exed .r1{display:grid;grid-template-columns:1fr 44px 44px 44px;gap:6px}
+.r1{display:grid;grid-template-columns:1fr 44px 44px 44px;gap:6px}
 .sq{min-height:44px;border:1px solid var(--line);border-radius:6px;color:var(--dim)}
-.exed .r2{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.exed .r2{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+.exed .r2>div:nth-child(-n+3){grid-column:span 2}
+.exed .r2>div:nth-child(n+4){grid-column:span 3}
 .exed .r2 label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .exed .r2 input,.exed .r2 select{padding:0 6px;font-size:15px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -342,11 +344,22 @@ function cue(kind){
 }
 
 /* ---------- 4. TIMERS (timestamp based, survive backgrounding and reloads) ---------- */
+let wakeLock = null;
+function syncWakeLock(){
+  const active = !!ui.rest || Object.keys(S.sessions).some(id => S.sessions[id].endAt);
+  if(active && !wakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+  else if(!active && wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+function syncRestBar(){
+  const m = mode();
+  const show = !!ui.rest && ui.tab === 'train' && !ui.edit && m && m.type === 'strength';
+  $('#rest').classList.toggle('show', show);
+}
 function startRest(sec, label){
   ui.rest = {end: Date.now() + sec * 1000, total: sec, label};
-  $('#rest').classList.add('show');
+  syncRestBar(); syncWakeLock();
 }
-function stopRest(){ ui.rest = null; $('#rest').classList.remove('show'); }
+function stopRest(){ ui.rest = null; syncRestBar(); syncWakeLock(); }
 
 function tick(){
   const now = Date.now();
@@ -367,12 +380,12 @@ function tick(){
     const f = s.fired;
     if(!f.half && s.dur >= 120 && s.left <= s.dur / 2){ f.half = 1; cue('half'); }
     if(!f.min && s.dur > 120 && s.left <= 60 && s.left > 0){ f.min = 1; cue('min'); }
-    if(left <= 0){ s.endAt = null; s.left = 0; f.end = 1; cue('end'); save(); render(); return; }
+    if(left <= 0){ s.endAt = null; s.left = 0; f.end = 1; cue('end'); syncWakeLock(); save(); render(); return; }
     const el = $('#clock'); if(el && el.dataset.id === id) el.textContent = mmss(s.left);
   });
 }
 setInterval(tick, 250);
-document.addEventListener('visibilitychange', () => { if(!document.hidden) tick(); });
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ tick(); syncWakeLock(); } });
 
 /* ---------- ILLUSTRATIONS ----------
    Raster ink illustrations embedded as data URIs; ill/build.py regenerates the block below. */
@@ -445,13 +458,14 @@ function render(){
   ['train', 'history', 'data'].forEach(t => $('#n-' + t).classList.toggle('on', ui.tab === t));
   const scroll = window.scrollY;
   $('#app').innerHTML = head() + (ui.tab === 'train' ? (ui.edit ? editor() : train()) : ui.tab === 'history' ? (ui.exView ? exDetail() : history()) : data());
+  syncRestBar();
   window.scrollTo(0, scroll);
 }
 
 function head(){
   const pills = S.modes.map(m => `<button class="pill ${m.id === S.activeMode ? 'on' : ''}" data-a="mode" data-id="${m.id}">${esc(m.name)}</button>`).join('');
-  return `<div class="mast"><span class="mark">Bell<i>&amp;</i>Bar</span><span class="label">${new Date().toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'})}</span></div>
-  <div class="pills">${pills}<button class="pill add" data-a="newmode">+ New Program</button></div>`;
+  return `<div class="mast"><span class="mark">Bell<i>&amp;</i>Bar</span><span class="label">${new Date().toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'})}</span></div>` +
+  (ui.tab === 'train' ? `<div class="pills">${pills}<button class="pill add" data-a="newmode">+ New Program</button></div>` : '');
 }
 
 function train(){
@@ -506,12 +520,12 @@ function amrap(m, d){
     <button class="btn" data-a="reset">Reset</button>
     <button class="btn" data-a="mute">${S.settings.sound ? 'Sound' : 'Muted'}</button>
   </div>
-  <div class="dur"><span class="label">Duration (min)</span><input class="num" inputmode="numeric" value="${Math.round(s.dur / 60)}" data-in="dur" ${run ? 'disabled' : ''}></div>
+  ${run ? '' : `<div class="dur"><span class="label">Duration (min)</span><input class="num" inputmode="numeric" value="${Math.round(s.dur / 60)}" data-in="dur"></div>`}
   <ul class="todo">${items}</ul>
   <div class="rounds"><button class="round" data-a="round"><span class="big">${s.rounds}</span><span class="sub">+1 Round</span></button>
   <button class="minus" data-a="unround" aria-label="Remove one round" ${s.rounds ? '' : 'disabled'}>−1</button></div>
   ${l ? `<div class="dim small">Last: <span class="num">${l.rounds}${l.partial ? ' + ' + esc(l.partial) : ''}</span> rounds${l.weight ? ' · ' + esc(l.weight) : ''} · ${dateStr(l.ts)}</div>` : ''}
-  <div class="row2" style="margin-top:16px"><input class="num" inputmode="numeric" placeholder="Partial reps, last round" value="${esc(s.partial)}" data-in="partial"><input placeholder="Weight(s) used" value="${esc(s.weight)}" data-in="aw"></div>
+  <div class="row2" style="margin-top:16px"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Weight(s) used" value="${esc(s.weight)}" data-in="aw"></div>
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
@@ -617,7 +631,7 @@ function editor(){
   const sel = (v, opts) => opts.map(o => `<option ${o == v ? 'selected' : ''}>${o}</option>`).join('');
   const days = m.days.map((d, di) => `<div class="dayed">
     <div class="field" style="margin-top:0"><span class="label">Day ${di + 1}</span>
-      <div class="exed r1" style="border:0;padding:6px 0 0"><input value="${esc(d.name)}" data-in="dname" data-d="${d.id}"><button class="sq" data-a="dmove" data-d="${d.id}" data-s="-1" aria-label="Move up">↑</button><button class="sq" data-a="dmove" data-d="${d.id}" data-s="1" aria-label="Move down">↓</button><button class="sq" data-a="ddel" data-d="${d.id}" aria-label="Delete day">✕</button></div></div>
+      <div class="r1" style="padding-top:6px"><input value="${esc(d.name)}" data-in="dname" data-d="${d.id}"><button class="sq" data-a="dmove" data-d="${d.id}" data-s="-1" aria-label="Move up">↑</button><button class="sq" data-a="dmove" data-d="${d.id}" data-s="1" aria-label="Move down">↓</button><button class="sq" data-a="ddel" data-d="${d.id}" aria-label="Delete day">✕</button></div></div>
     ${m.type === 'amrap' ? `<div class="field"><span class="label">Default timer (min)</span><input class="num" inputmode="numeric" value="${d.dur || 20}" data-in="ddur" data-d="${d.id}"></div>` : ''}
     ${d.exercises.map(ex => `<div class="exed">
       <div class="r1"><input value="${esc(ex.name)}" placeholder="Exercise" data-in="ename" data-d="${d.id}" data-e="${ex.id}"><button class="sq" data-a="emove" data-d="${d.id}" data-e="${ex.id}" data-s="-1" aria-label="Move up">↑</button><button class="sq" data-a="emove" data-d="${d.id}" data-e="${ex.id}" data-s="1" aria-label="Move down">↓</button><button class="sq" data-a="edel" data-d="${d.id}" data-e="${ex.id}" aria-label="Delete">✕</button></div>
@@ -677,12 +691,12 @@ document.addEventListener('click', e => {
     case 'addset': { const rows = sess.ex[D.e].rows; rows.push({w: rows.length ? rows[rows.length - 1].w : 0, r: rows.length ? rows[rows.length - 1].r : 8, done: false}); break; }
     case 'rmset': { const rows = sess.ex[D.e].rows; if(rows.length > 1) rows.pop(); break; }
     case 'finish': finish(m, d, sess); return;
-    case 'discard': delete S.sessions[d.id]; stopRest(); toast('Session cleared'); break;
+    case 'discard': if(!confirm('Discard current session progress?')) return; delete S.sessions[d.id]; stopRest(); toast('Session cleared'); break;
 
     /* AMRAP */
-    case 'start': ctx(); if(sess.left <= 0){ sess.left = sess.dur; sess.fired = {}; } sess.endAt = Date.now() + sess.left * 1000; break;
-    case 'pause': sess.endAt = null; break;
-    case 'reset': sess.endAt = null; sess.left = sess.dur; sess.fired = {}; break;
+    case 'start': ctx(); if(sess.left <= 0){ sess.left = sess.dur; sess.fired = {}; } sess.endAt = Date.now() + sess.left * 1000; syncWakeLock(); break;
+    case 'pause': sess.endAt = null; syncWakeLock(); break;
+    case 'reset': sess.endAt = null; sess.left = sess.dur; sess.fired = {}; syncWakeLock(); break;
     case 'mute': S.settings.sound = !S.settings.sound; break;
     case 'tick': sess.checks[D.e] = !sess.checks[D.e]; break;
     case 'round': sess.rounds++; sess.checks = {}; cue('round'); break;
