@@ -232,7 +232,7 @@ function seedState(){
           ex('Bicep / Tricep Superset', 2, '12–15', 10, 'res', 60, '10 / 13 resistance', {sets: [[10, 10], [10, 10], [10, 10]]})
         ]}
       ]},
-      {id: uid(), name: 'Full Body (Glutes A/B)', type: 'strength', days: [
+      {id: uid(), name: 'Laura A/B', type: 'strength', days: [
         {id: uid(), name: 'Day A', exercises: [
           ex('Barbell Hip Thrust', 4, '8–10', 60, 'kg', 120, 'pause 1s at top'),
           ex('Goblet Squats', 3, '10–12', 18, 'kg', 120, 'KB/DB, deep'),
@@ -267,12 +267,12 @@ function load(){
   S.sel = S.sel || {}; S.sessions = S.sessions || {}; S.history = S.history || [];
   S.settings = S.settings || {sound: true, vibrate: true};
   /* One-off language cleanup & new pre-loaded programs for already-saved data. */
-  const fix = {'Día A': 'Day A', 'Día B': 'Day B', '20 Sentadillas': '20 Air Squats', 'New Mode': 'New Program'};
+  const fix = {'Día A': 'Day A', 'Día B': 'Day B', '20 Sentadillas': '20 Air Squats', 'New Mode': 'New Program', 'Full Body (Glutes A/B)': 'Laura A/B'};
   S.modes.forEach(m => { if(fix[m.name]) m.name = fix[m.name]; m.days.forEach(d => { if(fix[d.name]) d.name = fix[d.name]; d.exercises.forEach(x => { if(fix[x.name]) x.name = fix[x.name]; }); }); });
   S.history.forEach(h => { if(fix[h.dayName]) h.dayName = fix[h.dayName]; if(fix[h.modeName]) h.modeName = fix[h.modeName]; if(h.items) h.items = h.items.map(n => fix[n] || n); });
   if(!S.glutesSeeded){
-    if(!S.modes.some(m => m.name === 'Full Body (Glutes A/B)')){
-      const g = seedState().modes.find(m => m.name === 'Full Body (Glutes A/B)');
+    if(!S.modes.some(m => m.name === 'Laura A/B')){
+      const g = seedState().modes.find(m => m.name === 'Laura A/B');
       if(g) S.modes.splice(1, 0, g);
     }
     S.glutesSeeded = true;
