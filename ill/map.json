@@ -1,6 +1,9 @@
 [
   ["hip thrust|glute bridge", "barbell-hip-thrust"],
   ["kickback", "cable-glute-kickback"],
+  ["hip abduction|abductor", "seated-hip-abduction"],
+  ["sumo deadlift", "sumo-deadlift"],
+  ["lat pulldown", "lat-pulldown"],
   ["bottoms", "bottoms-up-curls"],
   ["reverse curl", "reverse-curls"],
   ["bicep|tricep", "bicep-tricep-superset"],

@@ -14,6 +14,9 @@ def main():
             print('warning: missing image', slug)
         elif slug not in imgs:
             imgs[slug] = 'data:image/jpeg;base64,' + base64.b64encode(open(p, 'rb').read()).decode()
+        pf = os.path.join(D, 'img', slug + '-f.jpg')
+        if os.path.exists(pf) and (slug + '-f') not in imgs:
+            imgs[slug + '-f'] = 'data:image/jpeg;base64,' + base64.b64encode(open(pf, 'rb').read()).decode()
         mp.append('  [/%s/, %s]' % (rx.replace('/', '\\/'), json.dumps(slug)))
     block = '/*ILL-DATA-START*/\nconst ILL_MAP = [\n%s\n];\nconst ILL_IMG = {\n%s\n};\n/*ILL-DATA-END*/' % (
         ',\n'.join(mp), ',\n'.join('  %s: "%s"' % (json.dumps(k), v) for k, v in imgs.items()))
