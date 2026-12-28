@@ -1,5 +1,5 @@
 /* Bell & Bar service worker: cache-first app shell, works fully offline. */
-const CACHE = 'bellbar-v11';
+const CACHE = 'bellbar-v12';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {
