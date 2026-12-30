@@ -325,7 +325,7 @@ export const dayOf = (m: ProgramMode): WorkoutDay | undefined =>
 
 export const UNITS: Unit[] = ['kg', 'lbs', 'res'];
 export const unitLabel = (u?: Unit): string => (u === 'res' ? 'resistance' : u || 'kg');
-export const stepFor = (u?: Unit): number => (u === 'lbs' ? 5 : u === 'res' ? 1 : 2.5);
+export const stepFor = (u?: Unit): number => (u === 'lbs' ? 5 : 1);
 export const fmtN = (n: number | string | null | undefined): string =>
   n === '' || n == null || Number.isNaN(Number(n))
     ? ''
@@ -384,7 +384,34 @@ export function lastFor(ex: Exercise): LastPerformance | null {
 export function lastAmrap(day: WorkoutDay): AmrapHistoryEntry | null {
   for (let i = state.history.length - 1; i >= 0; i--) {
     const h = state.history[i];
-    if (h.type === 'amrap' && h.dayId === day.id) return h;
+    if (h.type === 'amrap' && (h.dayId === day.id || key(h.dayName) === key(day.name))) return h;
+  }
+  return null;
+}
+
+export function lastAmrapWeight(
+  m: ProgramMode | undefined,
+  day: WorkoutDay,
+): { w: number; unit: 'kg' | 'lbs' } | null {
+  const parse = (h: AmrapHistoryEntry) => {
+    const pm = h.weight ? String(h.weight).match(/([\d.]+)\s*(lbs|kg)?/i) : null;
+    if (!pm) return null;
+    const w = parseFloat(pm[1]);
+    if (!w) return null;
+    return { w, unit: (pm[2] ? pm[2].toLowerCase() : 'kg') as 'kg' | 'lbs' };
+  };
+  const amraps = state.history.filter((h): h is AmrapHistoryEntry => h.type === 'amrap');
+  // 1. Same day, 2. Same program, 3. Any AMRAP workout
+  for (const matcher of [
+    (h: AmrapHistoryEntry) => h.dayId === day.id || key(h.dayName) === key(day.name),
+    (h: AmrapHistoryEntry) => !!m && (h.modeId === m.id || key(h.modeName) === key(m.name)),
+    () => true,
+  ]) {
+    for (let i = amraps.length - 1; i >= 0; i--) {
+      if (!matcher(amraps[i])) continue;
+      const hit = parse(amraps[i]);
+      if (hit) return hit;
+    }
   }
   return null;
 }
@@ -420,12 +447,12 @@ export function strengthSession(d: WorkoutDay): StrengthSession {
   return s;
 }
 
-export function amrapSession(d: WorkoutDay): AmrapSession {
+export function amrapSession(d: WorkoutDay, m?: ProgramMode): AmrapSession {
   let s = state.sessions[d.id] as AmrapSession | undefined;
+  const lastW = lastAmrapWeight(m || mode(), d);
   if (!s || 'ex' in s) {
     const dur = (d.dur || 20) * 60;
     const l = lastAmrap(d);
-    const pm = l && l.weight ? String(l.weight).match(/([\d.]+)\s*(lbs|kg)?/i) : null;
     s = {
       started: Date.now(),
       dur,
@@ -435,17 +462,20 @@ export function amrapSession(d: WorkoutDay): AmrapSession {
       rounds: 0,
       checks: {},
       partial: '',
-      w: pm ? parseFloat(pm[1]) : 0,
-      unit: (pm && pm[2] ? pm[2].toLowerCase() : 'kg') as 'kg' | 'lbs',
+      w: lastW ? lastW.w : 0,
+      unit: lastW ? lastW.unit : 'kg',
       note: (l && l.note) || '',
     };
     state.sessions[d.id] = s;
   }
   if (s.w == null) {
     const pm = s.weight ? String(s.weight).match(/([\d.]+)\s*(lbs|kg)?/i) : null;
-    s.w = pm ? parseFloat(pm[1]) : 0;
-    s.unit = (pm && pm[2] ? pm[2].toLowerCase() : 'kg') as 'kg' | 'lbs';
+    s.w = pm ? parseFloat(pm[1]) : lastW ? lastW.w : 0;
+    s.unit = (pm && pm[2] ? pm[2].toLowerCase() : lastW ? lastW.unit : 'kg') as 'kg' | 'lbs';
     s.note = s.note || '';
+  } else if (s.w === 0 && !s.rounds && !s.activeAt && lastW) {
+    s.w = lastW.w;
+    s.unit = lastW.unit;
   }
   return s;
 }
