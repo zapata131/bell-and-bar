@@ -122,7 +122,7 @@ function summary(): string {
       ${feelSection(s.feel, s.sessionNote)}
       <div class="finish"><button class="btn acc block" data-a="confirmlog">Save workout</button></div>`;
   } else {
-    const s = amrapSession(d);
+    const s = amrapSession(d, m);
     const elapsed = Math.max(0, s.dur - s.left);
     const wStr = s.w > 0 ? `${fmtN(s.w)} ${s.unit || 'kg'}` : '–';
     const rStr = `${s.rounds}${s.partial ? '+' + esc(s.partial) : ''}`;
@@ -246,7 +246,7 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
 
 function amrap(m: ProgramMode, d: WorkoutDay): string {
   const S = getState();
-  const s = amrapSession(d);
+  const s = amrapSession(d, m);
   const run = !!s.endAt;
   const over = !!s.fired.end && !s.left;
   const l = lastAmrap(d);

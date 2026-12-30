@@ -47,6 +47,10 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Kettlebell M' }).click();
+    // +1 kg step on AMRAP weight stepper
+    await page.locator('button[data-a="awadj"][data-s="1"]').click();
+    await expect(page.getByLabel('Weight')).toHaveValue('1');
+    await page.getByLabel('Weight').fill('16');
     await page.locator('.round').click();
     await page.locator('.round').click();
     await expect(page.locator('.round .big')).toHaveText('2');
@@ -55,6 +59,10 @@ test.describe('Bell & Bar smoke tests', () => {
     await expect(page.getByText('Workout Summary')).toBeVisible();
     await page.getByRole('button', { name: 'Save AMRAP' }).click();
     await expect(page.locator('#toast')).toContainText('Logged');
+
+    // Switching to Upper Body remembers the last kettlebell weight (16 kg)
+    await page.getByRole('button', { name: '20-MIN Upper Body' }).click();
+    await expect(page.getByLabel('Weight')).toHaveValue('16');
 
     await page.locator('#n-history').click();
     await expect(page.getByText('20-MIN Lower Body')).toBeVisible();
