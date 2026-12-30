@@ -163,6 +163,7 @@ export interface UiState {
   cm: ChartMetric;
   cp: number | null;
   openLog: string | null;
+  editLog: string | null;
   rest: RestTimerState | null;
 }
 

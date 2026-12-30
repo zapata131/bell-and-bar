@@ -158,4 +158,38 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.locator('#n-history').click();
     await expect(page.getByText('Migrated Deadlift')).toBeVisible();
   });
+
+  test('edits a logged workout in History and persists the updated weight', async ({ page }) => {
+    await page.goto('/');
+
+    // Log Barbell Squat with weight 0 (simulating forgetting to enter weight)
+    await page.getByRole('button', { name: /Barbell Squat/i }).click();
+    const weightInput = page.locator('input[data-in="set"][data-i="0"][data-f="w"]');
+    await weightInput.fill('0');
+    await page.getByRole('button', { name: 'Complete set 1' }).click();
+    await page.getByRole('button', { name: /Finish & log workout/i }).click();
+
+    // Open History -> Log -> expand entry -> Edit entry
+    await page.locator('#n-history').click();
+    await page.getByRole('button', { name: 'Log' }).click();
+    await page.locator('.logh').first().click();
+    await page.getByRole('button', { name: 'Edit entry' }).click();
+
+    // Update weight to 100 and add a second set
+    const editWeight = page.getByLabel('Barbell Squat set 1 weight');
+    await editWeight.fill('100');
+    await page.getByRole('button', { name: '+ Set' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('#toast')).toContainText('Saved');
+
+    // Verify updated sets appear in Log
+    await expect(page.locator('.logb')).toContainText('100×6 100×6 kg');
+
+    // Reload and verify updated weight persists in Progression
+    await page.reload();
+    await page.locator('#n-history').click();
+    await expect(page.locator('#app').getByRole('button', { name: /Barbell Squat/i })).toContainText(
+      '100×6 kg',
+    );
+  });
 });

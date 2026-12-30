@@ -185,6 +185,7 @@ export function bindEvents(): void {
         ui.tab = D.t as TabId;
         ui.exView = null;
         ui.edit = false;
+        ui.editLog = null;
         break;
       case 'mode':
         S.activeMode = D.id;
@@ -374,12 +375,67 @@ export function bindEvents(): void {
       /* history */
       case 'htab':
         ui.htab = D.t as HistoryTabId;
+        ui.editLog = null;
         break;
       case 'log':
         ui.openLog = ui.openLog === D.id ? null : D.id || null;
+        if (ui.openLog !== ui.editLog) ui.editLog = null;
         break;
+      case 'editlog':
+        ui.openLog = D.id || null;
+        ui.editLog = D.id || null;
+        break;
+      case 'editlogdone':
+        ui.editLog = null;
+        toast('Saved');
+        break;
+      case 'hladj': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const entry = h.entries[+D.ei!];
+        const set = entry?.sets[+D.si!];
+        if (!entry || !set) return;
+        const dir = +D.s!;
+        if (D.f === 'w') {
+          set.w = Math.max(0, Math.round(((+set.w || 0) + dir * stepFor(entry.unit)) * 100) / 100);
+        } else {
+          set.r = Math.max(0, (+set.r || 0) + dir);
+        }
+        break;
+      }
+      case 'hlunit': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const entry = h.entries[+D.ei!];
+        if (entry && D.u) entry.unit = D.u as Unit;
+        break;
+      }
+      case 'hladdset': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const entry = h.entries[+D.ei!];
+        if (!entry) return;
+        const last = entry.sets[entry.sets.length - 1];
+        entry.sets.push({ w: last ? last.w : 0, r: last ? last.r : 8 });
+        break;
+      }
+      case 'hlrmset': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const entry = h.entries[+D.ei!];
+        if (entry && entry.sets.length > 1) entry.sets.splice(+D.si!, 1);
+        break;
+      }
+      case 'hlramrap': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'amrap') return;
+        h.rounds = Math.max(0, h.rounds + +D.s!);
+        break;
+      }
       case 'dellog':
         S.history = S.history.filter(h => h.id !== D.id);
+        if (ui.editLog === D.id) ui.editLog = null;
+        if (ui.openLog === D.id) ui.openLog = null;
         break;
       case 'cm':
         ui.cm = D.m as ChartMetric;
@@ -591,6 +647,31 @@ export function bindEvents(): void {
       case 'anote':
         (sess as AmrapSession).note = t.value;
         break;
+      case 'hlset': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const set = h.entries[+D.ei!]?.sets[+D.si!];
+        if (!set) return;
+        if (D.f === 'w') set.w = parseFloat(t.value.replace(',', '.')) || 0;
+        else set.r = parseInt(t.value, 10) || 0;
+        break;
+      }
+      case 'hlnote': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'strength') return;
+        const entry = h.entries[+D.ei!];
+        if (entry) entry.note = t.value;
+        break;
+      }
+      case 'hlamrap': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h || h.type !== 'amrap') return;
+        if (D.f === 'rounds') h.rounds = Math.max(0, parseInt(t.value, 10) || 0);
+        else if (D.f === 'partial') h.partial = t.value;
+        else if (D.f === 'weight') h.weight = t.value;
+        else if (D.f === 'note') h.note = t.value;
+        break;
+      }
       case 'mname':
         if (m) m.name = t.value;
         break;

@@ -288,27 +288,74 @@ function history(): string {
     .reverse()
     .map(h => {
       const open = ui.openLog === h.id;
+      const editing = open && ui.editLog === h.id;
       let sum: string;
       let body = '';
       if (h.type === 'amrap') {
         sum = `${h.rounds}${h.partial ? '+' + esc(h.partial) : ''} rds`;
-        body =
-          `<div class="ln"><span>${mmss(h.elapsed || h.dur)} of ${mmss(h.dur)}</span><span class="dim">${esc(h.weight || '')}</span></div>` +
-          (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
+        if (editing) {
+          body = `<div class="log-ed">
+            <div class="modebar" style="padding-top:0"><span class="label">Edit AMRAP entry</span><button class="link acc" data-a="editlogdone">Done</button></div>
+            <div class="field" style="margin-top:6px"><span class="label">Rounds</span>
+              <div class="stp"><button data-a="hlramrap" data-id="${h.id}" data-s="-1">−</button><input class="num" inputmode="numeric" value="${h.rounds}" data-in="hlamrap" data-id="${h.id}" data-f="rounds" aria-label="Rounds"><button data-a="hlramrap" data-id="${h.id}" data-s="1">+</button></div>
+            </div>
+            <div class="row2" style="margin-top:8px">
+              <div><span class="label" style="display:block;margin-bottom:4px">Partial reps</span><input class="num" inputmode="numeric" placeholder="0" value="${esc(h.partial)}" data-in="hlamrap" data-id="${h.id}" data-f="partial" aria-label="Partial reps"></div>
+              <div><span class="label" style="display:block;margin-bottom:4px">Weight</span><input placeholder="e.g. 16 kg" value="${esc(h.weight || '')}" data-in="hlamrap" data-id="${h.id}" data-f="weight" aria-label="Weight"></div>
+            </div>
+            <div class="field" style="margin-bottom:4px"><span class="label">Note</span><input placeholder="Note" value="${esc(h.note || '')}" data-in="hlamrap" data-id="${h.id}" data-f="note" aria-label="Note"></div>
+            <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
+          </div>`;
+        } else {
+          body =
+            `<div class="ln"><span>${mmss(h.elapsed || h.dur)} of ${mmss(h.dur)}</span><span class="dim">${esc(h.weight || '')}</span></div>` +
+            (h.note ? `<div class="ln dim">${esc(h.note)}</div>` : '') +
+            (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
+        }
       } else {
         sum = `${h.entries.reduce((a, e) => a + e.sets.length, 0)} sets`;
-        body = h.entries
-          .map(
-            e =>
-              `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
-          )
-          .join('');
+        if (editing) {
+          const exBlocks = h.entries
+            .map(
+              (e, ei) => `<div class="log-ed-ex">
+              <div class="log-ed-head"><span class="nm">${esc(e.name)}</span></div>
+              <div class="cols"><span></span><span class="label" style="text-align:center">${unitLabel(e.unit)}</span><span class="label" style="text-align:center">reps</span></div>
+              ${e.sets
+                .map(
+                  (s, si) => `<div class="set">
+                <button class="rm" data-a="hlrmset" data-id="${h.id}" data-ei="${ei}" data-si="${si}" aria-label="Remove set ${si + 1}" ${e.sets.length <= 1 ? 'disabled' : ''}>${e.sets.length > 1 ? '✕' : si + 1}</button>
+                <div class="stp"><button data-a="hladj" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="w" data-s="-1">−</button><input class="num" inputmode="decimal" value="${fmtN(s.w)}" data-in="hlset" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="w" aria-label="${esc(e.name)} set ${si + 1} weight"><button data-a="hladj" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="w" data-s="1">+</button></div>
+                <div class="stp"><button data-a="hladj" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="r" data-s="-1">−</button><input class="num" inputmode="numeric" value="${s.r}" data-in="hlset" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="r" aria-label="${esc(e.name)} set ${si + 1} reps"><button data-a="hladj" data-id="${h.id}" data-ei="${ei}" data-si="${si}" data-f="r" data-s="1">+</button></div>
+              </div>`,
+                )
+                .join('')}
+              <div class="row2" style="margin:8px 0">
+                <div class="seg">${UNITS.map(u => `<button class="${e.unit === u ? 'on' : ''}" data-a="hlunit" data-id="${h.id}" data-ei="${ei}" data-u="${u}">${u}</button>`).join('')}</div>
+                <button class="btn" data-a="hladdset" data-id="${h.id}" data-ei="${ei}">+ Set</button>
+              </div>
+              <input placeholder="Note" value="${esc(e.note || '')}" data-in="hlnote" data-id="${h.id}" data-ei="${ei}" aria-label="${esc(e.name)} note">
+            </div>`,
+            )
+            .join('');
+          body = `<div class="log-ed">
+            <div class="modebar" style="padding-top:0"><span class="label">Edit workout</span><button class="link acc" data-a="editlogdone">Done</button></div>
+            ${exBlocks}
+            <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
+          </div>`;
+        } else {
+          body = h.entries
+            .map(
+              e =>
+                `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
+            )
+            .join('');
+        }
       }
-      if (open) {
-        body += `<div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>`;
+      if (open && !editing) {
+        body += `<div class="tools"><button class="link acc" data-a="editlog" data-id="${h.id}">Edit entry</button><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>`;
       }
       const d = new Date(h.ts);
-      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${sum}</span></button>${open ? `<div class="logb">${body}</div>` : ''}</div>`;
+      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${sum}</span></button>${open ? `<div class="logb ${editing ? 'editing' : ''}">${body}</div>` : ''}</div>`;
     })
     .join('');
 

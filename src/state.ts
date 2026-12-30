@@ -247,6 +247,7 @@ export const ui: UiState = {
   cm: 'e1',
   cp: null,
   openLog: null,
+  editLog: null,
   rest: null,
 };
 
