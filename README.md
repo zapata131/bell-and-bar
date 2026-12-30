@@ -30,8 +30,9 @@ When a new release is deployed, an **Update available — Reload** banner appear
 You can switch between programs at the top of the **Train** tab or tap **+ New Program** / **Edit program** to build your own:
 
 1. **Full Body (A/B)** *(Strength)* — Balanced barbell/dumbbell/cable A/B split.
-2. **Lower / Glutes (A/B)** *(Strength)* — Full-body A/B split with extra glute and lower-body emphasis (Barbell Hip Thrust, Goblet Squats, Cable Glute Kickbacks, Romanian Deadlift, Bulgarian Split Squats, Sumo Deadlift, plus balanced upper-body work).
-3. **Kettlebell (AMRAP)** *(AMRAP / Timed)* — 20-minute Lower Body and Upper Body kettlebell circuits.
+2. **Lower Power (A/B)** *(Strength)* — Full-body A/B split with lower-body emphasis (Barbell Hip Thrust, Goblet Squats, Cable Glute Kickbacks, Romanian Deadlift, Bulgarian Split Squats, Sumo Deadlift, plus balanced upper-body work).
+3. **Kettlebell M** *(AMRAP / Timed)* — 20-minute Lower Body and Upper Body kettlebell circuits.
+4. **Kettlebell W** *(AMRAP / Timed)* — Women-focused 20-minute Lower Body and Upper Body kettlebell circuits with full female form illustrations.
 
 ---
 

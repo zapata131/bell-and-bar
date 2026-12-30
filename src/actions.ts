@@ -612,8 +612,9 @@ export function bindEvents(): void {
 
       /* data */
       case 'set': {
-        const k = D.k as 'sound' | 'vibrate';
+        const k = D.k as 'sound' | 'vibrate' | 'wakeLock';
         S.settings[k] = !S.settings[k];
+        if (k === 'wakeLock') syncWakeLock();
         break;
       }
       case 'barkg':

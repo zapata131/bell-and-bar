@@ -11,12 +11,13 @@ export function setTimerRenderCallback(fn: () => void): void {
 
 export function syncWakeLock(): void {
   const S = getState();
-  const active =
-    !!ui.rest ||
-    Object.keys(S.sessions).some(id => {
-      const s = S.sessions[id];
-      return 'endAt' in s && !!s.endAt;
-    });
+  const hasRunningAmrap = Object.keys(S.sessions).some(id => {
+    const s = S.sessions[id];
+    return 'endAt' in s && !!s.endAt;
+  });
+  const keepAwake = S.settings.wakeLock !== false;
+  const training = keepAwake && ui.tab === 'train' && !ui.edit && !ui.summary;
+  const active = !document.hidden && (training || !!ui.rest || hasRunningAmrap);
 
   if (active && !wakeLock && navigator.wakeLock) {
     navigator.wakeLock
@@ -116,6 +117,15 @@ export function startTimerLoop(): void {
     if (!document.hidden) {
       tick();
       syncWakeLock();
+    } else {
+      syncWakeLock();
     }
   });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      syncWakeLock();
+    },
+    { passive: true },
+  );
 }

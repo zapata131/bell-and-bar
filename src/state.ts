@@ -41,7 +41,7 @@ export function seedState(): AppState {
 
   return {
     v: 1,
-    settings: { sound: true, vibrate: true, barKg: 20, barLbs: 45 },
+    settings: { sound: true, vibrate: true, wakeLock: true, barKg: 20, barLbs: 45 },
     sel: {},
     sessions: {},
     history: [],
@@ -98,7 +98,7 @@ export function seedState(): AppState {
       },
       {
         id: uid(),
-        name: 'Lower / Glutes (A/B)',
+        name: 'Lower Power (A/B)',
         type: 'strength',
         female: true,
         days: [
@@ -131,7 +131,7 @@ export function seedState(): AppState {
       },
       {
         id: uid(),
-        name: 'Kettlebell (AMRAP)',
+        name: 'Kettlebell M',
         type: 'amrap',
         days: [
           {
@@ -163,6 +163,40 @@ export function seedState(): AppState {
           },
         ],
       },
+      {
+        id: uid(),
+        name: 'Kettlebell W',
+        type: 'amrap',
+        female: true,
+        days: [
+          {
+            id: uid(),
+            name: '20-MIN Lower Body',
+            dur: 20,
+            exercises: [
+              '10 KB Swings',
+              '8 Goblet Squats',
+              '10 KB Romanian Deadlifts',
+              '8 Sumo Deadlifts',
+              '10 Bulgarian Split Squats (5/leg)',
+              '12 KB Glute Bridges',
+            ].map(it),
+          },
+          {
+            id: uid(),
+            name: '20-MIN Upper Body',
+            dur: 20,
+            exercises: [
+              '10 KB Single-Arm Row (5/side)',
+              '8 Overhead Presses',
+              '8 Upright Rows',
+              '8 Close-Grip KB Push-Ups',
+              '8 Standing Pullovers',
+              '10 Bicep / Tricep Superset',
+            ].map(it),
+          },
+        ],
+      },
     ],
   };
 }
@@ -182,7 +216,8 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
   s.sel = s.sel || {};
   s.sessions = s.sessions || {};
   s.history = s.history || [];
-  s.settings = s.settings || { sound: true, vibrate: true, barKg: 20, barLbs: 45 };
+  s.settings = s.settings || { sound: true, vibrate: true, wakeLock: true, barKg: 20, barLbs: 45 };
+  if (s.settings.wakeLock == null) s.settings.wakeLock = true;
   if (s.settings.barKg == null) s.settings.barKg = 20;
   if (s.settings.barLbs == null) s.settings.barLbs = 45;
 
@@ -192,8 +227,10 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     'Día B': 'Day B',
     '20 Sentadillas': '20 Air Squats',
     'New Mode': 'New Program',
-    'Full Body (Glutes A/B)': 'Lower / Glutes (A/B)',
-    'Laura A/B': 'Lower / Glutes (A/B)',
+    'Full Body (Glutes A/B)': 'Lower Power (A/B)',
+    'Laura A/B': 'Lower Power (A/B)',
+    'Lower / Glutes (A/B)': 'Lower Power (A/B)',
+    'Kettlebell (AMRAP)': 'Kettlebell M',
   };
   s.modes.forEach(m => {
     if (fix[m.name]) m.name = fix[m.name];
@@ -217,8 +254,8 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     }
   });
   if (!s.lauraV3) {
-    const fresh = seedState().modes.find(m => m.name === 'Lower / Glutes (A/B)');
-    const idx = s.modes.findIndex(m => m.name === 'Lower / Glutes (A/B)');
+    const fresh = seedState().modes.find(m => m.name === 'Lower Power (A/B)');
+    const idx = s.modes.findIndex(m => m.name === 'Lower Power (A/B)');
     if (fresh) {
       if (idx >= 0) s.modes[idx] = fresh;
       else s.modes.splice(1, 0, fresh);
@@ -226,6 +263,15 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     s.glutesSeeded = true;
     s.lauraV2 = true;
     s.lauraV3 = true;
+  }
+  if (!s.kbWSeeded) {
+    const freshKbW = seedState().modes.find(m => m.name === 'Kettlebell W');
+    if (freshKbW && !s.modes.some(m => m.name === 'Kettlebell W')) {
+      const mIdx = s.modes.findIndex(m => m.name === 'Kettlebell M');
+      if (mIdx >= 0) s.modes.splice(mIdx + 1, 0, freshKbW);
+      else s.modes.push(freshKbW);
+    }
+    s.kbWSeeded = true;
   }
   if (!s.activeMode || !s.modes.find(m => m.id === s.activeMode)) {
     s.activeMode = s.modes[0]?.id;
