@@ -233,7 +233,7 @@ test.describe('Bell & Bar smoke tests', () => {
     await expect(page.locator('.feel-btn svg.feel-ico')).toHaveCount(5);
 
     await page.getByRole('button', { name: 'Peak' }).click();
-    await page.getByLabel('Session note').fill('Great sleep, fast bar speed');
+    await page.getByLabel('Workout note').fill('Great sleep, fast bar speed');
     await page.getByRole('button', { name: 'Save workout' }).click();
     await expect(page.locator('#toast')).toContainText('Logged');
 

@@ -209,9 +209,8 @@ export function feelChart(): string {
   const sel = Math.min(ui.fp == null ? items.length - 1 : ui.fp, items.length - 1);
   const picked = rated[sel];
   const meta = feelMeta(picked.feel);
-  const noteHtml = picked.sessionNote
-    ? `<div class="feel-note">“${esc(picked.sessionNote)}”</div>`
-    : '';
+  const pickedNote = picked.type === 'amrap' ? picked.note || picked.sessionNote : picked.sessionNote;
+  const noteHtml = pickedNote ? `<div class="feel-note">“${esc(pickedNote)}”</div>` : '';
   return `<div class="wk" style="margin-bottom:12px">
     <div class="label">How you felt · last ${rated.length} rated</div>
     <div class="rd"><span class="dim">${items[sel].tip} · ${esc(picked.dayName)}</span><span class="feel-rd">${meta ? `${feelIcon(picked.feel, 16)}<b>${meta.l}</b>` : ''}</span></div>

@@ -76,14 +76,14 @@ export function platesFor(ex: Exercise, st: ExerciseSessionState): string {
   return out.length && side < 0.01 ? `${bar} ${unitTxt} bar · ${out.join('+')} /side` : '';
 }
 
-function feelSection(feel?: number, sessionNote?: string): string {
+function feelSection(feel?: number, note?: string): string {
   return `<div class="feel-box">
     <span class="label">How did it feel?</span>
     <div class="feel-row">${FEELS.map(
       f =>
         `<button class="feel-btn ${feel === f.v ? 'on' : ''}" data-a="feel" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 20)}<span class="fl">${f.l}</span></button>`,
     ).join('')}</div>
-    <input placeholder="Session note (sleep, energy, gym...)" value="${esc(sessionNote || '')}" data-in="snote" aria-label="Session note">
+    <input placeholder="Note (sleep, energy, weights...)" value="${esc(note || '')}" data-in="snote" aria-label="Workout note">
   </div>`;
 }
 
@@ -135,7 +135,7 @@ function summary(): string {
         <div><span class="label">Weight</span><span class="v">${esc(wStr)}</span></div>
       </div>
       <div class="sum-list">${items}</div>
-      ${feelSection(s.feel, s.sessionNote)}
+      ${feelSection(s.feel, s.note)}
       <div class="finish"><button class="btn acc block" data-a="confirmlog">Save AMRAP</button></div>`;
   }
 }
@@ -265,7 +265,7 @@ function amrap(m: ProgramMode, d: WorkoutDay): string {
     <div class="stp"><button data-a="awadj" data-s="-1">−</button><input class="num" inputmode="decimal" placeholder="0" value="${s.w ? fmtN(s.w) : ''}" data-in="aw" aria-label="Weight"><button data-a="awadj" data-s="1">+</button></div>
     <div class="seg">${(['kg', 'lbs'] as const).map(u => `<button class="${(s.unit || 'kg') === u ? 'on' : ''}" data-a="awunit" data-u="${u}">${u}</button>`).join('')}</div>
   </div>
-  <div class="row2" style="margin-top:0"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Note (e.g. 16/20 kg)" value="${esc(s.note || '')}" data-in="anote"></div>
+  <div class="field" style="margin-top:0"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"></div>
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
@@ -384,15 +384,13 @@ function history(): string {
               <div><span class="label" style="display:block;margin-bottom:4px">Partial reps</span><input class="num" inputmode="numeric" placeholder="0" value="${esc(h.partial)}" data-in="hlamrap" data-id="${h.id}" data-f="partial" aria-label="Partial reps"></div>
               <div><span class="label" style="display:block;margin-bottom:4px">Weight</span><input placeholder="e.g. 16 kg" value="${esc(h.weight || '')}" data-in="hlamrap" data-id="${h.id}" data-f="weight" aria-label="Weight"></div>
             </div>
-            <div class="field" style="margin-bottom:4px"><span class="label">Note</span><input placeholder="Note" value="${esc(h.note || '')}" data-in="hlamrap" data-id="${h.id}" data-f="note" aria-label="Note"></div>
-            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Note" value="${esc(h.note || '')}" data-in="hlamrap" data-id="${h.id}" data-f="note" aria-label="Workout note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {
           body =
-            (h.sessionNote ? `<div class="ln dim">“${esc(h.sessionNote)}”</div>` : '') +
             `<div class="ln"><span>${mmss(h.elapsed || h.dur)} of ${mmss(h.dur)}</span><span class="dim">${esc(h.weight || '')}</span></div>` +
-            (h.note ? `<div class="ln dim">${esc(h.note)}</div>` : '') +
+            (h.note ? `<div class="ln dim">“${esc(h.note)}”</div>` : '') +
             (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
         }
       } else {
@@ -423,7 +421,7 @@ function history(): string {
           body = `<div class="log-ed">
             <div class="modebar" style="padding-top:0"><span class="label">Edit workout</span><button class="link acc" data-a="editlogdone">Done</button></div>
             ${exBlocks}
-            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Workout note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {

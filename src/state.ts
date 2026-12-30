@@ -206,8 +206,13 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
   s.history.forEach(h => {
     if (fix[h.dayName]) h.dayName = fix[h.dayName];
     if (fix[h.modeName]) h.modeName = fix[h.modeName];
-    if (h.type === 'amrap' && h.items) {
-      h.items = h.items.map(n => fix[n] || n);
+    if (h.type === 'amrap') {
+      if (h.items) h.items = h.items.map(n => fix[n] || n);
+      if (h.sessionNote && !h.note) h.note = h.sessionNote;
+      else if (h.sessionNote && h.note && h.sessionNote !== h.note) {
+        h.note = `${h.note} · ${h.sessionNote}`;
+      }
+      delete h.sessionNote;
     }
   });
   if (!s.lauraV3) {

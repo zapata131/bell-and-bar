@@ -120,12 +120,11 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
       rounds: s.rounds,
       partial: s.partial,
       weight: wStr,
-      note: s.note || '',
+      note: s.note?.trim() || '',
       dur: s.dur,
       elapsed: s.dur - s.left,
       items: d.exercises.map(x => x.name),
       ...(s.feel ? { feel: s.feel } : {}),
-      ...(s.sessionNote?.trim() ? { sessionNote: s.sessionNote.trim() } : {}),
     });
   }
   delete S.sessions[d.id];
@@ -767,7 +766,10 @@ export function bindEvents(): void {
         break;
       }
       case 'snote':
-        if (sess) sess.sessionNote = t.value;
+        if (sess) {
+          if ('ex' in sess) sess.sessionNote = t.value;
+          else sess.note = t.value;
+        }
         break;
       case 'hlsnote': {
         const h = S.history.find(x => x.id === D.id);
