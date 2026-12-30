@@ -1,6 +1,6 @@
 # Bell & Bar
 
-A minimalist, offline-first personal gym workout tracker built as a single-file Progressive Web App (HTML, CSS, vanilla JavaScript) with zero external dependencies, no login, and no backend.
+A minimalist, offline-first personal gym workout tracker Progressive Web App built with Vite, vanilla TypeScript, IndexedDB, and Workbox (`vite-plugin-pwa`) — zero runtime framework overhead, no login, and no backend required.
 
 **Live App & Install:** **https://zapata131.github.io/bell-and-bar/**
 
@@ -8,10 +8,12 @@ A minimalist, offline-first personal gym workout tracker built as a single-file 
 
 ## Install on Your Phone
 
-Bell & Bar runs completely offline after your first visit via its Service Worker (`sw.js`) and stores all workouts, custom programs, and settings locally in `localStorage`.
+Bell & Bar runs completely offline after your first visit via its Workbox Service Worker and stores all workouts, custom programs, and settings locally in **IndexedDB** (with automatic one-time migration from legacy `localStorage` `bellbar.v1`).
 
 - **Android (Chrome):** Open https://zapata131.github.io/bell-and-bar/ → tap **⋮ → Install app** (or **Add to Home screen**).
 - **iPhone / iPad (Safari):** Open https://zapata131.github.io/bell-and-bar/ → tap **Share → Add to Home Screen**.
+
+When a new release is deployed, an **Update available — Reload** banner appears so installed phones can pick up updates immediately.
 
 ---
 
@@ -37,58 +39,83 @@ You can switch between programs at the top of the **Train** tab or tap **+ New P
 
 ### Strength Tracking
 - Shows your **previous session** sets/reps right above the active inputs for progressive overload.
-- Large `+/−` steppers and numeric inputs for weight and reps, per-exercise unit toggle (`kg`, `lbs`, `resistance`), and per-exercise notes.
-- One-tap set completion starts a compact **auto rest timer** (`60s`, `90s`, `120s`, `180s`) with Web Audio API beeps and optional vibration.
+- Large `+/−` steppers and numeric inputs for weight and reps, barbell plate math, per-exercise unit toggle (`kg`, `lbs`, `resistance`), and per-exercise notes.
+- One-tap set completion starts a compact **auto rest timer** (`60s`, `90s`, `120s`, `150s`, `180s`) with Web Audio API beeps and optional vibration.
 
 ### AMRAP / Timed Circuits
 - Editable countdown clock with **Start / Pause / Reset** and audio/vibration cues at the **halfway**, **1-minute**, and **0:00** marks.
-- Interactive exercise checklist, large **+1 Round / −1** counter, and fields for partial reps and weights used.
+- Interactive exercise checklist, large **+1 Round / −1** counter, weight stepper (`kg`/`lbs`), and fields for partial reps and notes.
 - Uses the Screen Wake Lock API while timers are running so your phone stays awake between sets.
 
 ### Exercise Illustrations
-- Tap **?** next to any exercise to view a clean, offline ink-style illustration showing start and end positions.
-- All 27 illustrations are embedded directly in `index.html` as base64 JPEGs so they load instantly offline.
+- Tap **? Form** (or **?**) next to any exercise to view a clean, offline ink-style illustration showing start and end positions.
+- Illustrations in `ill/img/` are bundled as individual content-hashed JPEG assets and precached by the Service Worker, so UI/code updates never re-download unchanged images.
 
 ### History & Progression
-- Chronological log of all Strength and AMRAP sessions with an **8-week sessions bar chart**.
-- Tap any Strength exercise in History to view its progression across **e1RM (Epley)**, **Top weight**, **Volume (`weight × reps`)**, and **Best reps**, with interactive chart points and summary stats.
+- Chronological log of all Strength and AMRAP sessions with PR badges and an **8-week sessions bar chart**.
+- Tap any Strength or AMRAP exercise in History to view sparklines and interactive progression charts (**e1RM (Epley)**, **Top weight**, **Volume**, **Best reps**, **Rounds**, **Weight**).
 
-### Data Portability
-- **Export JSON:** Full backup of all programs, active sessions, settings, and history.
-- **Export CSV:** Workout history spreadsheet export.
-- **Import JSON:** Restore or transfer your data between devices.
+### Offline Storage & Data Portability
+- **IndexedDB (`bellbar-db`):** Asynchronous offline storage with automatic migration from legacy `localStorage` (`bellbar.v1`) and a `StorageAdapter` interface (`src/storage.ts`) ready for optional future cloud sync.
+- **Export JSON / CSV & Import JSON:** Full backup/restore and spreadsheet export.
 
 ---
 
 ## Repository Structure
 
 ```text
-├── index.html      # Complete single-file app (HTML, CSS, JS, embedded illustrations)
-├── manifest.json   # Web App Manifest for home-screen installation
-├── sw.js           # Cache-first Service Worker for offline use
-├── icon.svg        # App icon
-└── ill/
-    ├── build.py    # Re-embeds ill/img/*.jpg and ill/map.json into index.html
-    ├── map.json    # Ordered regex-to-illustration slug mapping
-    └── img/        # Source 480×480 exercise illustrations (JPEG)
+├── index.html                  # Lean HTML shell (~1.8 KB)
+├── public/
+│   └── icon.svg                # App icon
+├── src/
+│   ├── main.ts                 # Boot, IndexedDB hydration, PWA update prompt
+│   ├── styles.css              # App styles
+│   ├── types.ts                # TypeScript domain models
+│   ├── storage.ts              # IndexedDB adapter + localStorage migration
+│   ├── state.ts                # Seed data, state normalization, helpers
+│   ├── illustrations.ts        # Regex map & hashed static JPEG resolver
+│   ├── audio.ts                # Web Audio cues & vibration
+│   ├── timers.ts               # Rest timer, AMRAP clock, Wake Lock
+│   ├── charts.ts               # Sparklines & SVG progression charts
+│   ├── views.ts                # View renderers
+│   └── actions.ts              # Event handlers & JSON/CSV export/import
+├── ill/
+│   ├── map.json                # Ordered regex-to-illustration slug mapping
+│   └── img/                    # Source 480×480 exercise illustrations (JPEG)
+├── tests/
+│   └── smoke.spec.ts           # Playwright E2E smoke tests
+├── .github/workflows/
+│   ├── ci.yml                  # Typecheck, build & Playwright tests on PRs
+│   └── deploy.yml              # GitHub Pages deployment on push to main
+├── vite.config.ts              # Vite + vite-plugin-pwa configuration
+└── playwright.config.ts        # Playwright test runner configuration
 ```
 
 ---
 
 ## Local Development
 
-Service Workers require HTTP(S) rather than `file://`:
-
 ```bash
-python3 -m http.server 8080
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:8080`.
-
-To update or add illustrations in `ill/img/` and `ill/map.json`, run:
+### Build & Preview Production PWA
 
 ```bash
-python3 ill/build.py
+npm run build
+npm run preview
 ```
 
-Bump the `CACHE` version in `sw.js` before deploying so installed clients pick up the update.
+### Automated Tests (Playwright)
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+### Branching & Deployment (GitHub Flow)
+
+1. Create a feature branch from `main` (`git checkout -b feat/<name>`).
+2. Open a Pull Request to `main` — CI runs TypeScript typechecking, the Vite PWA build, and Playwright smoke tests.
+3. Merging to `main` triggers `.github/workflows/deploy.yml` to build and publish `dist/` to GitHub Pages (ensure **Settings → Pages → Source** is set to **GitHub Actions**).
