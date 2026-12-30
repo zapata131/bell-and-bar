@@ -172,6 +172,7 @@ export interface UiState {
   htab: HistoryTabId;
   open: string | null;
   edit: boolean;
+  summary: boolean;
   exView: ExerciseViewState | null;
   cm: ChartMetric;
   cp: number | null;

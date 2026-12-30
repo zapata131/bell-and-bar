@@ -23,8 +23,10 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.getByRole('button', { name: 'Complete set 1' }).click();
     await expect(page.locator('#rest')).toHaveClass(/show/);
 
-    // Finish & log workout
+    // Finish & log workout -> opens Workout Summary -> Save workout
     await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await expect(page.getByText('Workout Summary')).toBeVisible();
+    await page.getByRole('button', { name: 'Save workout' }).click();
     await expect(page.locator('#toast')).toContainText('Logged');
 
     // Verify in History
@@ -50,6 +52,8 @@ test.describe('Bell & Bar smoke tests', () => {
     await expect(page.locator('.round .big')).toHaveText('2');
 
     await page.getByRole('button', { name: /Finish & log AMRAP/i }).click();
+    await expect(page.getByText('Workout Summary')).toBeVisible();
+    await page.getByRole('button', { name: 'Save AMRAP' }).click();
     await expect(page.locator('#toast')).toContainText('Logged');
 
     await page.locator('#n-history').click();
@@ -64,6 +68,7 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.getByRole('button', { name: /Barbell Squat/i }).click();
     await page.getByRole('button', { name: 'Complete set 1' }).click();
     await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await page.getByRole('button', { name: 'Save workout' }).click();
 
     // Export JSON
     await page.locator('#n-data').click();
@@ -168,6 +173,7 @@ test.describe('Bell & Bar smoke tests', () => {
     await weightInput.fill('0');
     await page.getByRole('button', { name: 'Complete set 1' }).click();
     await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await page.getByRole('button', { name: 'Save workout' }).click();
 
     // Open History -> Log -> expand entry -> Edit entry
     await page.locator('#n-history').click();
@@ -212,33 +218,39 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.locator('.plates').click();
     await expect(page.locator('.plates')).toContainText('35 lb bar · 45+45+5 /side');
 
+    // Confirm "How did it feel?" does NOT clutter the active training screen
+    await expect(page.getByText(/How did it feel/i)).toHaveCount(0);
+
     // 2. Add one-off exercise for today only
     await page.getByRole('button', { name: /\+ Add exercise for today/i }).click();
     await page.getByLabel('One-off exercise name').fill('Cable Flyes');
     await page.getByRole('button', { name: 'Complete set 1' }).click();
 
-    // 3. Set "How did it feel?" and session note
-    await page.getByRole('button', { name: 'Strong' }).click();
-    await page.getByLabel('Session note').fill('Great sleep, fast bar speed');
-
-    // Finish & log workout
+    // 3. Finish -> opens Workout Summary with gym-themed SVG feel picker & session note
     await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await expect(page.getByText('Workout Summary')).toBeVisible();
+    await expect(page.locator('.sum-list')).toContainText('Cable Flyes');
+    await expect(page.locator('.feel-btn svg.feel-ico')).toHaveCount(5);
+
+    await page.getByRole('button', { name: 'Peak' }).click();
+    await page.getByLabel('Session note').fill('Great sleep, fast bar speed');
+    await page.getByRole('button', { name: 'Save workout' }).click();
     await expect(page.locator('#toast')).toContainText('Logged');
 
     // Confirm one-off exercise did NOT mutate the Day A program template
     await page.getByRole('button', { name: 'Day A' }).click();
     await expect(page.locator('#app').getByText('Cable Flyes')).toHaveCount(0);
 
-    // Confirm History -> Progression shows Feel chart + note + Cable Flyes
+    // Confirm History -> Progression shows Feel chart + gym SVG icon + note + Cable Flyes
     await page.locator('#n-history').click();
     await expect(page.getByText(/How you felt/i)).toBeVisible();
-    await expect(page.getByText('Strong')).toBeVisible();
+    await expect(page.getByText('Peak')).toBeVisible();
     await expect(page.getByText(/Great sleep, fast bar speed/)).toBeVisible();
     await expect(page.locator('#app').getByRole('button', { name: /Cable Flyes/i })).toBeVisible();
 
-    // Confirm History -> Log shows feel emoji and session note
+    // Confirm History -> Log shows gym-themed SVG feel badge and session note
     await page.getByRole('button', { name: 'Log' }).click();
-    await expect(page.locator('.logh').first()).toContainText('🔥');
+    await expect(page.locator('.logh').first().locator('svg.feel-ico')).toBeVisible();
     await page.locator('.logh').first().click();
     await expect(page.locator('.logb')).toContainText('Great sleep, fast bar speed');
   });

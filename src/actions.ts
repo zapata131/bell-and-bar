@@ -131,6 +131,7 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
   delete S.sessions[d.id];
   stopRest();
   ui.open = null;
+  ui.summary = false;
   save();
   render();
   toast('Logged');
@@ -206,12 +207,14 @@ export function bindEvents(): void {
         ui.tab = D.t as TabId;
         ui.exView = null;
         ui.edit = false;
+        ui.summary = false;
         ui.editLog = null;
         break;
       case 'mode':
         S.activeMode = D.id;
         ui.open = null;
         ui.edit = false;
+        ui.summary = false;
         break;
       case 'newmode': {
         const nm: ProgramMode = {
@@ -375,7 +378,30 @@ export function bindEvents(): void {
         sess.feel = sess.feel === v ? undefined : v;
         break;
       }
-      case 'finish':
+      case 'finish': {
+        if (!m || !d || !sess) return;
+        if (m.type === 'strength') {
+          const s = sess as StrengthSession;
+          const allEx = [...d.exercises, ...(s.extra || [])];
+          const anyDone = allEx.some(ex => s.ex[ex.id]?.rows.some(r => r.done));
+          if (!anyDone) {
+            toast('Tick at least one set');
+            return;
+          }
+          stopRest();
+        } else {
+          const s = sess as AmrapSession;
+          s.endAt = null;
+          syncWakeLock();
+        }
+        ui.summary = true;
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'sumback':
+        ui.summary = false;
+        break;
+      case 'confirmlog':
         if (m && d && sess) finish(m, d, sess);
         return;
       case 'discard':

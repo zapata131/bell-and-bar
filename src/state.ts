@@ -245,6 +245,7 @@ export const ui: UiState = {
   htab: 'prog',
   open: null,
   edit: false,
+  summary: false,
   exView: null,
   cm: 'e1',
   cp: null,
