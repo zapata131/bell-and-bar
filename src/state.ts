@@ -176,9 +176,9 @@ export function seedState(): AppState {
             exercises: [
               '10 KB Swings',
               '8 Goblet Squats',
-              '10 KB Romanian Deadlifts',
-              '8 Sumo Deadlifts',
-              '10 Bulgarian Split Squats (5/leg)',
+              '10 Seesaw Lunges (5/leg)',
+              '8 Sumo Goblet Squats',
+              '10 Gladiator Deadlifts (5/side)',
               '12 KB Glute Bridges',
             ].map(it),
           },
@@ -187,12 +187,12 @@ export function seedState(): AppState {
             name: '20-MIN Upper Body',
             dur: 20,
             exercises: [
-              '10 KB Single-Arm Row (5/side)',
-              '8 Overhead Presses',
-              '8 Upright Rows',
+              '10 Ballistic Rows (5/side)',
+              '8 KB Crush Shoulder Presses',
               '8 Close-Grip KB Push-Ups',
               '8 Standing Pullovers',
-              '10 Bicep / Tricep Superset',
+              '8 Upright Rows',
+              '6 Bottoms-Up Curls',
             ].map(it),
           },
         ],
@@ -264,14 +264,20 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     s.lauraV2 = true;
     s.lauraV3 = true;
   }
-  if (!s.kbWSeeded) {
+  if (!s.kbWV2) {
     const freshKbW = seedState().modes.find(m => m.name === 'Kettlebell W');
-    if (freshKbW && !s.modes.some(m => m.name === 'Kettlebell W')) {
-      const mIdx = s.modes.findIndex(m => m.name === 'Kettlebell M');
-      if (mIdx >= 0) s.modes.splice(mIdx + 1, 0, freshKbW);
-      else s.modes.push(freshKbW);
+    if (freshKbW) {
+      const wIdx = s.modes.findIndex(m => m.name === 'Kettlebell W');
+      if (wIdx >= 0) {
+        s.modes[wIdx] = freshKbW;
+      } else {
+        const mIdx = s.modes.findIndex(m => m.name === 'Kettlebell M');
+        if (mIdx >= 0) s.modes.splice(mIdx + 1, 0, freshKbW);
+        else s.modes.push(freshKbW);
+      }
     }
     s.kbWSeeded = true;
+    s.kbWV2 = true;
   }
   if (!s.activeMode || !s.modes.find(m => m.id === s.activeMode)) {
     s.activeMode = s.modes[0]?.id;

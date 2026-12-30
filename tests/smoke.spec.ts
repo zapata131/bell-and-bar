@@ -307,20 +307,23 @@ test.describe('Bell & Bar smoke tests', () => {
     await expect(page.getByRole('button', { name: 'Kettlebell M' })).toBeVisible();
     await page.getByRole('button', { name: 'Kettlebell W' }).click();
 
-    // Lower Body: open KB Swings illustration and confirm female variant loads
-    await page.locator('.todo li').first().getByRole('button', { name: 'Show illustration' }).click();
+    // Lower Body: confirm KB Glute Bridges uses pure female kettlebell bridge illustration
+    await page
+      .locator('.todo li', { hasText: 'KB Glute Bridges' })
+      .getByRole('button', { name: 'Show illustration' })
+      .click();
     const lowerImg = page.locator('.ill img');
     await expect(lowerImg).toBeVisible();
-    await expect(lowerImg).toHaveAttribute('src', /swings-f/);
+    await expect(lowerImg).toHaveAttribute('src', /kb-glute-bridge-f/);
 
-    // Upper Body: switch day and confirm Upright Rows female variant loads
+    // Upper Body: switch day and confirm Ballistic Rows female KB variant loads
     await page.getByRole('button', { name: '20-MIN Upper Body' }).click();
     await page
-      .locator('.todo li', { hasText: 'Upright Rows' })
+      .locator('.todo li', { hasText: 'Ballistic Rows' })
       .getByRole('button', { name: 'Show illustration' })
       .click();
     const upperImg = page.locator('.ill img');
     await expect(upperImg).toBeVisible();
-    await expect(upperImg).toHaveAttribute('src', /upright-rows-f/);
+    await expect(upperImg).toHaveAttribute('src', /ballistic-rows-f/);
   });
 });
