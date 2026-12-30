@@ -157,6 +157,18 @@ This repository follows GitHub Flow:
 2. Open a pull request against `main`. The `.github/workflows/ci.yml` workflow runs TypeScript typechecking, builds the production bundle, and executes all Playwright smoke tests.
 3. Merge the pull request into `main`. The `.github/workflows/deploy.yml` workflow builds `dist/` and publishes it to GitHub Pages automatically.
 
+## Privacy and install analytics
+
+All workout history, programs, and settings stay strictly on your device in IndexedDB and are never sent to any server.
+
+To count anonymous visits and home-screen installs without cookies or tracking banners, Bell & Bar supports optional [GoatCounter](https://www.goatcounter.com/) analytics (open source, cookie-free, and offline-safe):
+
+1. Create a free GoatCounter site and note your site code (for example, `bell-and-bar`).
+2. In your GitHub repository, open **Settings > Secrets and variables > Actions > Variables** and add a repository variable named `GOATCOUNTER_SITE` set to your site code.
+3. Re-run the **Deploy to GitHub Pages** workflow.
+
+When configured, the app records anonymous pageviews plus a one-time `/install/browser` (Android and desktop) or `/install/standalone` (iOS Safari) event per installed device. When `GOATCOUNTER_SITE` is unset, no analytics script is loaded.
+
 ## License
 
 Bell & Bar is licensed under the [MIT License](LICENSE).

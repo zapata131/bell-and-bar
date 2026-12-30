@@ -1,6 +1,7 @@
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { bindEvents } from './actions';
+import { setupAnalytics } from './analytics';
 import { $, load, save } from './state';
 import { storage } from './storage';
 import { setTimerRenderCallback, startTimerLoop, tick } from './timers';
@@ -42,6 +43,7 @@ async function boot(): Promise<void> {
   tick();
   startTimerLoop();
   setupPwaUpdates();
+  setupAnalytics();
 
   // Ensure any queued IndexedDB writes settle before page unload.
   window.addEventListener('pagehide', () => {
