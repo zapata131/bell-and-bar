@@ -20,7 +20,7 @@ import {
   unitLabel,
 } from './state';
 import { storage } from './storage';
-import { syncRestBar } from './timers';
+import { syncRestBar, syncWakeLock } from './timers';
 import type { Exercise, ExerciseSessionState, ProgramMode, WorkoutDay } from './types';
 
 export function render(): void {
@@ -45,6 +45,7 @@ export function render(): void {
           : data());
   }
   syncRestBar();
+  syncWakeLock();
   window.scrollTo(0, scroll);
 }
 
@@ -602,7 +603,7 @@ function exDetail(): string {
 
 function data(): string {
   const S = getState();
-  const sw = (k: 'sound' | 'vibrate', label: string) =>
+  const sw = (k: 'sound' | 'vibrate' | 'wakeLock', label: string) =>
     `<label data-a="set" data-k="${k}"><span>${label}</span><span class="sw ${S.settings[k] ? 'on' : ''}"></span></label>`;
   const backendLabel = storage.backend === 'indexeddb' ? 'IndexedDB' : 'localStorage';
   const barKg = S.settings.barKg ?? 20;
@@ -611,7 +612,7 @@ function data(): string {
   <p class="dim">Everything lives offline on this device (${backendLabel}). Export to keep your own copy or move devices.</p>
   <div class="btnrow"><button class="btn fill" data-a="expjson">Export JSON</button><button class="btn" data-a="expcsv">Export CSV</button><button class="btn" data-a="impjson">Import JSON</button></div>
   <p class="dim small">JSON contains all programs, sessions and history. CSV contains history only. Import replaces current data.</p>
-  <div class="h2">Settings</div><div class="set-list">${sw('sound', 'Timer sounds')}${sw('vibrate', 'Vibration')}</div>
+  <div class="h2">Settings</div><div class="set-list">${sw('wakeLock', 'Keep screen awake while training')}${sw('sound', 'Timer sounds')}${sw('vibrate', 'Vibration')}</div>
   <div class="set-row"><span>Barbell (kg)</span><div class="seg">${[20, 15, 10].map(v => `<button class="${barKg === v ? 'on' : ''}" data-a="barkg" data-v="${v}">${v} kg</button>`).join('')}</div></div>
   <div class="set-row"><span>Barbell (lbs)</span><div class="seg">${[45, 35, 15].map(v => `<button class="${barLbs === v ? 'on' : ''}" data-a="barlbs" data-v="${v}">${v} lb</button>`).join('')}</div></div>
   <div class="btnrow" style="margin-top:24px"><button class="btn warn" data-a="wipe">Erase all data</button></div>`;

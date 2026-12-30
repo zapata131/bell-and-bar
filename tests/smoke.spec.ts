@@ -46,7 +46,7 @@ test.describe('Bell & Bar smoke tests', () => {
   test('logs an AMRAP session', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'Kettlebell (AMRAP)' }).click();
+    await page.getByRole('button', { name: 'Kettlebell M' }).click();
     await page.locator('.round').click();
     await page.locator('.round').click();
     await expect(page.locator('.round .big')).toHaveText('2');
@@ -288,5 +288,31 @@ test.describe('Bell & Bar smoke tests', () => {
     await expect(page.locator('.logh').first()).toContainText('1 sets');
     await page.locator('.logh').first().click();
     await expect(page.locator('.logb')).toContainText('W 60×5 120×6 kg');
+  });
+
+  test('includes Lower Power (A/B), Kettlebell M, and Kettlebell W with female illustrations', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    await expect(page.getByRole('button', { name: 'Lower Power (A/B)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kettlebell M' })).toBeVisible();
+    await page.getByRole('button', { name: 'Kettlebell W' }).click();
+
+    // Lower Body: open KB Swings illustration and confirm female variant loads
+    await page.locator('.todo li').first().getByRole('button', { name: 'Show illustration' }).click();
+    const lowerImg = page.locator('.ill img');
+    await expect(lowerImg).toBeVisible();
+    await expect(lowerImg).toHaveAttribute('src', /swings-f/);
+
+    // Upper Body: switch day and confirm Upright Rows female variant loads
+    await page.getByRole('button', { name: '20-MIN Upper Body' }).click();
+    await page
+      .locator('.todo li', { hasText: 'Upright Rows' })
+      .getByRole('button', { name: 'Show illustration' })
+      .click();
+    const upperImg = page.locator('.ill img');
+    await expect(upperImg).toBeVisible();
+    await expect(upperImg).toHaveAttribute('src', /upright-rows-f/);
   });
 });

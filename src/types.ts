@@ -139,6 +139,7 @@ export type HistoryEntry = StrengthHistoryEntry | AmrapHistoryEntry;
 export interface AppSettings {
   sound: boolean;
   vibrate: boolean;
+  wakeLock?: boolean;
   barKg?: number;
   barLbs?: number;
 }
@@ -154,6 +155,7 @@ export interface AppState {
   glutesSeeded?: boolean;
   lauraV2?: boolean;
   lauraV3?: boolean;
+  kbWSeeded?: boolean;
 }
 
 export interface RestTimerState {
