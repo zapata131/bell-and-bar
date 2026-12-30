@@ -79,12 +79,19 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
   const ts = Date.now();
   if (m.type === 'strength') {
     const s = rawSess as StrengthSession;
-    const entries: Array<{ name: string; unit: Unit; note: string; sets: Array<{ w: number; r: number }> }> = [];
+    const entries: Array<{
+      name: string;
+      unit: Unit;
+      note: string;
+      sets: Array<{ w: number; r: number; warmup?: boolean }>;
+    }> = [];
     const allEx = [...d.exercises, ...(s.extra || [])];
     allEx.forEach(ex => {
       const st = s.ex[ex.id];
       if (!st) return;
-      const sets = st.rows.filter(r => r.done).map(r => ({ w: +r.w || 0, r: +r.r || 0 }));
+      const sets = st.rows
+        .filter(r => r.done)
+        .map(r => ({ w: +r.w || 0, r: +r.r || 0, ...(r.warmup ? { warmup: true } : {}) }));
       if (sets.length) entries.push({ name: ex.name, unit: st.unit, note: st.note || '', sets });
     });
     if (!entries.length) {
@@ -277,9 +284,11 @@ export function bindEvents(): void {
         if (r.done) {
           s.activeAt = s.activeAt || Date.now();
           cue('set');
-          const ex = findSessionExercise(m!, d!.id, D.e!, s);
-          startRest(+st.rest, `${ex?.name || 'Exercise'} · rest`);
-        } else {
+          if (!r.warmup) {
+            const ex = findSessionExercise(m!, d!.id, D.e!, s);
+            startRest(+st.rest, `${ex?.name || 'Exercise'} · rest`);
+          }
+        } else if (!r.warmup) {
           stopRest();
         }
         break;
@@ -293,9 +302,10 @@ export function bindEvents(): void {
         r.edited = true;
         if (D.f === 'w') {
           r.w = Math.max(0, Math.round(((+r.w || 0) + stepDir * stepFor(st.unit)) * 100) / 100);
-          if (idx === 0) {
+          const firstWork = st.rows.findIndex(x => !x.warmup);
+          if (!r.warmup && idx === firstWork) {
             st.rows.forEach((x, j) => {
-              if (j > 0 && !x.done && !x.edited) x.w = r.w;
+              if (j > idx && !x.warmup && !x.done && !x.edited) x.w = r.w;
             });
           }
         } else {
@@ -306,18 +316,47 @@ export function bindEvents(): void {
       case 'unit':
         (sess as StrengthSession).ex[D.e!].unit = D.u as Unit;
         break;
+      case 'addwarm': {
+        const st = (sess as StrengthSession).ex[D.e!];
+        const warmCount = st.rows.filter(r => r.warmup).length;
+        const firstWork = st.rows.find(r => !r.warmup);
+        const workW = firstWork ? +firstWork.w || 0 : 0;
+        const step = stepFor(st.unit);
+        const pct = warmCount === 0 ? 0.5 : warmCount === 1 ? 0.75 : 0.85;
+        const warmW = workW > 0 ? Math.max(0, Math.round((workW * pct) / step) * step) : 0;
+        st.rows.splice(warmCount, 0, { w: warmW, r: 5, done: false, warmup: true });
+        break;
+      }
+      case 'rmwarm': {
+        const st = (sess as StrengthSession).ex[D.e!];
+        let lastWarm = -1;
+        st.rows.forEach((r, idx) => {
+          if (r.warmup) lastWarm = idx;
+        });
+        if (lastWarm >= 0) st.rows.splice(lastWarm, 1);
+        break;
+      }
       case 'addset': {
         const rows = (sess as StrengthSession).ex[D.e!].rows;
+        const lastWork = [...rows].reverse().find(r => !r.warmup) || rows[rows.length - 1];
         rows.push({
-          w: rows.length ? rows[rows.length - 1].w : 0,
-          r: rows.length ? rows[rows.length - 1].r : 8,
+          w: lastWork ? lastWork.w : 0,
+          r: lastWork ? lastWork.r : 8,
           done: false,
         });
         break;
       }
       case 'rmset': {
         const rows = (sess as StrengthSession).ex[D.e!].rows;
-        if (rows.length > 1) rows.pop();
+        const workCount = rows.filter(r => !r.warmup).length;
+        if (workCount > 1) {
+          for (let i = rows.length - 1; i >= 0; i--) {
+            if (!rows[i].warmup) {
+              rows.splice(i, 1);
+              break;
+            }
+          }
+        }
         break;
       }
       case 'addextra': {
@@ -717,9 +756,10 @@ export function bindEvents(): void {
         t.closest('.set')?.classList.remove('prefill');
         if (D.f === 'w') {
           r.w = parseFloat(t.value.replace(',', '.')) || 0;
-          if (idx === 0) {
+          const firstWork = st.rows.findIndex(x => !x.warmup);
+          if (!r.warmup && idx === firstWork) {
             st.rows.forEach((x, j) => {
-              if (j > 0 && !x.done && !x.edited) {
+              if (j > idx && !x.warmup && !x.done && !x.edited) {
                 x.w = r.w;
                 const inp = $<HTMLInputElement>(
                   `input[data-in="set"][data-e="${D.e}"][data-i="${j}"][data-f="w"]`,

@@ -254,4 +254,39 @@ test.describe('Bell & Bar smoke tests', () => {
     await page.locator('.logh').first().click();
     await expect(page.locator('.logb')).toContainText('Great sleep, fast bar speed');
   });
+
+  test('supports warm-up sets with smart weight, plate math, no rest timer, and clean working stats', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Open Barbell Squat (120 kg default) and add a warm-up set (50% = 60 kg)
+    await page.getByRole('button', { name: /Barbell Squat/i }).click();
+    await page.getByRole('button', { name: '+ Warm-up' }).click();
+
+    // Plate math should immediately reflect the 60 kg warm-up set (20 kg bar + 20 /side)
+    await expect(page.locator('.plates')).toContainText('20 kg bar · 20 /side');
+
+    // Complete warm-up set -> should NOT trigger the rest timer, and plate math advances to 120 kg
+    await page.getByRole('button', { name: 'Complete warm-up set 1' }).click();
+    await expect(page.locator('#rest')).not.toHaveClass(/show/);
+    await expect(page.locator('.plates')).toContainText('20 kg bar · 25+25 /side');
+
+    // Complete working set 1 -> SHOULD trigger the rest timer
+    await page.getByRole('button', { name: 'Complete set 1' }).click();
+    await expect(page.locator('#rest')).toHaveClass(/show/);
+
+    // Finish -> Summary counts 1 working set and labels warm-up with W
+    await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await expect(page.locator('.sum-list')).toContainText('W 60×5');
+    await expect(page.locator('.sum-list')).toContainText('120×6 kg');
+    await page.getByRole('button', { name: 'Save workout' }).click();
+
+    // History -> Log shows "1 sets" (working sets only) and W 60×5 in expanded view
+    await page.locator('#n-history').click();
+    await page.getByRole('button', { name: 'Log' }).click();
+    await expect(page.locator('.logh').first()).toContainText('1 sets');
+    await page.locator('.logh').first().click();
+    await expect(page.locator('.logb')).toContainText('W 60×5 120×6 kg');
+  });
 });

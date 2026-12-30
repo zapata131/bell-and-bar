@@ -41,6 +41,7 @@ export interface SetRow {
   r: number;
   done: boolean;
   edited?: boolean;
+  warmup?: boolean;
 }
 
 export interface ExerciseSessionState {
@@ -91,6 +92,7 @@ export type Session = StrengthSession | AmrapSession;
 export interface LoggedSet {
   w: number;
   r: number;
+  warmup?: boolean;
 }
 
 export interface LoggedStrengthEntry {
