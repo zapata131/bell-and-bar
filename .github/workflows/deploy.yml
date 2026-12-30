@@ -27,6 +27,8 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_GOATCOUNTER_SITE: ${{ vars.GOATCOUNTER_SITE }}
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

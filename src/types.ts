@@ -156,6 +156,7 @@ export interface AppState {
   lauraV2?: boolean;
   lauraV3?: boolean;
   kbWSeeded?: boolean;
+  installTracked?: boolean;
 }
 
 export interface RestTimerState {
