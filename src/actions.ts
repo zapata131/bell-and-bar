@@ -22,6 +22,7 @@ import type {
   AppState,
   ChartMetric,
   Exercise,
+  FeelScore,
   HistoryTabId,
   ProgramMode,
   StrengthSession,
@@ -38,6 +39,20 @@ function findDay(m: ProgramMode, did: string): WorkoutDay | undefined {
 
 function findExercise(m: ProgramMode, did: string, eid: string): Exercise | undefined {
   return findDay(m, did)?.exercises.find(x => x.id === eid);
+}
+
+function findSessionExercise(
+  m: ProgramMode,
+  did: string,
+  eid: string,
+  sess?: StrengthSession | AmrapSession,
+): Exercise | undefined {
+  const fromDay = findExercise(m, did, eid);
+  if (fromDay) return fromDay;
+  if (sess && 'extra' in sess && sess.extra) {
+    return sess.extra.find(x => x.id === eid);
+  }
+  return undefined;
 }
 
 function move<T>(arr: T[], i: number, s: number): void {
@@ -65,8 +80,10 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
   if (m.type === 'strength') {
     const s = rawSess as StrengthSession;
     const entries: Array<{ name: string; unit: Unit; note: string; sets: Array<{ w: number; r: number }> }> = [];
-    d.exercises.forEach(ex => {
+    const allEx = [...d.exercises, ...(s.extra || [])];
+    allEx.forEach(ex => {
       const st = s.ex[ex.id];
+      if (!st) return;
       const sets = st.rows.filter(r => r.done).map(r => ({ w: +r.w || 0, r: +r.r || 0 }));
       if (sets.length) entries.push({ name: ex.name, unit: st.unit, note: st.note || '', sets });
     });
@@ -83,6 +100,8 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
       dayId: d.id,
       dayName: d.name,
       entries,
+      ...(s.feel ? { feel: s.feel } : {}),
+      ...(s.sessionNote?.trim() ? { sessionNote: s.sessionNote.trim() } : {}),
     });
     if (m.days.length >= 2) {
       S.sel[m.id] = m.days[(m.days.indexOf(d) + 1) % m.days.length].id;
@@ -105,6 +124,8 @@ function finish(m: ProgramMode, d: WorkoutDay, rawSess: StrengthSession | AmrapS
       dur: s.dur,
       elapsed: s.dur - s.left,
       items: d.exercises.map(x => x.name),
+      ...(s.feel ? { feel: s.feel } : {}),
+      ...(s.sessionNote?.trim() ? { sessionNote: s.sessionNote.trim() } : {}),
     });
   }
   delete S.sessions[d.id];
@@ -254,7 +275,7 @@ export function bindEvents(): void {
         if (r.done) {
           s.activeAt = s.activeAt || Date.now();
           cue('set');
-          const ex = findExercise(m!, d!.id, D.e!);
+          const ex = findSessionExercise(m!, d!.id, D.e!, s);
           startRest(+st.rest, `${ex?.name || 'Exercise'} · rest`);
         } else {
           stopRest();
@@ -295,6 +316,63 @@ export function bindEvents(): void {
       case 'rmset': {
         const rows = (sess as StrengthSession).ex[D.e!].rows;
         if (rows.length > 1) rows.pop();
+        break;
+      }
+      case 'addextra': {
+        if (!d) return;
+        const s = sess as StrengthSession;
+        s.extra = s.extra || [];
+        const ex: Exercise = {
+          id: uid(),
+          name: 'Extra Exercise',
+          sets: 3,
+          reps: '8–10',
+          weight: 20,
+          unit: 'kg',
+          rest: 90,
+          note: '',
+          seed: null,
+        };
+        s.extra.push(ex);
+        s.ex[ex.id] = {
+          unit: 'kg',
+          note: '',
+          rest: 90,
+          rows: [
+            { w: 20, r: 8, done: false },
+            { w: 20, r: 8, done: false },
+            { w: 20, r: 8, done: false },
+          ],
+        };
+        ui.open = ex.id;
+        break;
+      }
+      case 'rmextra': {
+        const s = sess as StrengthSession;
+        if (!s.extra) return;
+        s.extra = s.extra.filter(x => x.id !== D.e);
+        if (D.e) delete s.ex[D.e];
+        if (ui.open === D.e) ui.open = null;
+        break;
+      }
+      case 'cyclebar': {
+        if (D.u === 'lbs') {
+          const opts = [45, 35, 15];
+          const cur = S.settings.barLbs ?? 45;
+          S.settings.barLbs = opts[(opts.indexOf(cur) + 1) % opts.length];
+          toast(`Barbell: ${S.settings.barLbs} lb`);
+        } else {
+          const opts = [20, 15, 10];
+          const cur = S.settings.barKg ?? 20;
+          S.settings.barKg = opts[(opts.indexOf(cur) + 1) % opts.length];
+          toast(`Barbell: ${S.settings.barKg} kg`);
+        }
+        break;
+      }
+      case 'feel': {
+        if (!sess) return;
+        const v = +D.v! as FeelScore;
+        sess.feel = sess.feel === v ? undefined : v;
         break;
       }
       case 'finish':
@@ -432,6 +510,16 @@ export function bindEvents(): void {
         h.rounds = Math.max(0, h.rounds + +D.s!);
         break;
       }
+      case 'hlfeel': {
+        const h = S.history.find(x => x.id === D.id);
+        if (!h) return;
+        const v = +D.v! as FeelScore;
+        h.feel = h.feel === v ? undefined : v;
+        break;
+      }
+      case 'fpt':
+        ui.fp = +D.i!;
+        break;
       case 'dellog':
         S.history = S.history.filter(h => h.id !== D.id);
         if (ui.editLog === D.id) ui.editLog = null;
@@ -464,6 +552,12 @@ export function bindEvents(): void {
         S.settings[k] = !S.settings[k];
         break;
       }
+      case 'barkg':
+        S.settings.barKg = +D.v!;
+        break;
+      case 'barlbs':
+        S.settings.barLbs = +D.v!;
+        break;
       case 'expjson':
         download(`bell-and-bar-${stamp()}.json`, JSON.stringify(S, null, 2), 'application/json');
         return;
@@ -610,11 +704,11 @@ export function bindEvents(): void {
             });
           }
           const plEl = $<HTMLElement>('#pl-' + D.e);
-          const ex = findExercise(m!, d!.id, D.e!);
+          const ex = findSessionExercise(m!, d!.id, D.e!, s);
           const pl = ex ? platesFor(ex, st) : '';
           if (plEl) {
             plEl.textContent = pl;
-            plEl.style.display = pl ? 'block' : 'none';
+            plEl.style.display = pl ? 'inline-flex' : 'none';
           }
         } else {
           r.r = parseInt(t.value, 10) || 0;
@@ -627,6 +721,33 @@ export function bindEvents(): void {
       case 'note':
         (sess as StrengthSession).ex[D.e!].note = t.value;
         break;
+      case 'extraname': {
+        const s = sess as StrengthSession;
+        const ex = s.extra?.find(x => x.id === D.e);
+        if (ex) {
+          ex.name = t.value;
+          const nmEl = t.closest('.ex')?.querySelector('.nm');
+          if (nmEl) {
+            nmEl.innerHTML = `${ex.name.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)}<span class="ex-extra-tag">today</span>`;
+          }
+          const plEl = $<HTMLElement>('#pl-' + D.e);
+          const st = s.ex[D.e!];
+          if (plEl && st) {
+            const pl = platesFor(ex, st);
+            plEl.textContent = pl;
+            plEl.style.display = pl ? 'inline-flex' : 'none';
+          }
+        }
+        break;
+      }
+      case 'snote':
+        if (sess) sess.sessionNote = t.value;
+        break;
+      case 'hlsnote': {
+        const h = S.history.find(x => x.id === D.id);
+        if (h) h.sessionNote = t.value;
+        break;
+      }
       case 'dur': {
         const s = sess as AmrapSession;
         const v = Math.max(1, parseInt(t.value, 10) || 20);

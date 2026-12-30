@@ -1,4 +1,4 @@
-import { chartSvg, fmtV, miniSpark, weekChart } from './charts';
+import { FEELS, chartSvg, feelChart, feelMeta, fmtV, miniSpark, weekChart } from './charts';
 import { illPanel, qBtn } from './illustrations';
 import {
   $,
@@ -48,25 +48,41 @@ export function render(): void {
 
 export function platesFor(ex: Exercise, st: ExerciseSessionState): string {
   if (
-    st.unit !== 'kg' ||
+    (st.unit !== 'kg' && st.unit !== 'lbs') ||
     !/barbell|squat|deadlift|hip thrust|bench press/i.test(ex.name) ||
     /goblet|db|dumbbell|bulgarian|air|romanian/i.test(ex.name)
   ) {
     return '';
   }
+  const S = getState();
+  const isLbs = st.unit === 'lbs';
+  const bar = isLbs ? (S.settings.barLbs ?? 45) : (S.settings.barKg ?? 20);
+  const unitTxt = isLbs ? 'lb' : 'kg';
   const r = st.rows.find(x => !x.done) || st.rows[0];
   const w = +(r && r.w) || 0;
-  if (w < 20) return '';
-  let side = Math.round(((w - 20) / 2) * 100) / 100;
-  if (side === 0) return '20 kg bar · empty';
+  if (w < bar) return '';
+  let side = Math.round(((w - bar) / 2) * 100) / 100;
+  if (side === 0) return `${bar} ${unitTxt} bar · empty`;
+  const plates = isLbs ? [45, 35, 25, 10, 5, 2.5] : [25, 20, 15, 10, 5, 2.5, 1.25];
   const out: number[] = [];
-  [25, 20, 15, 10, 5, 2.5, 1.25].forEach(p => {
+  plates.forEach(p => {
     while (side + 1e-6 >= p) {
       out.push(p);
       side -= p;
     }
   });
-  return out.length && side < 0.01 ? `20 kg bar · ${out.join('+')} /side` : '';
+  return out.length && side < 0.01 ? `${bar} ${unitTxt} bar · ${out.join('+')} /side` : '';
+}
+
+function feelSection(feel?: number, sessionNote?: string): string {
+  return `<div class="feel-box">
+    <span class="label">How did it feel?</span>
+    <div class="feel-row">${FEELS.map(
+      f =>
+        `<button class="feel-btn ${feel === f.v ? 'on' : ''}" data-a="feel" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`,
+    ).join('')}</div>
+    <input placeholder="Session note (sleep, energy, gym...)" value="${esc(sessionNote || '')}" data-in="snote" aria-label="Session note">
+  </div>`;
 }
 
 function head(): string {
@@ -103,12 +119,17 @@ function train(): string {
 }
 
 function strength(m: ProgramMode, d: WorkoutDay): string {
-  if (!d.exercises.length) {
-    return '<div class="empty">No exercises. Edit the program to add some.</div>';
-  }
   const s = strengthSession(d);
-  const list = d.exercises
-    .map(ex => {
+  const allItems: Array<{ ex: Exercise; isExtra: boolean }> = [
+    ...d.exercises.map(ex => ({ ex, isExtra: false })),
+    ...(s.extra || []).map(ex => ({ ex, isExtra: true })),
+  ];
+  if (!allItems.length) {
+    return '<div class="empty">No exercises. Edit the program or add one for today.</div>' +
+      '<button class="btn block" data-a="addextra">+ Add exercise for today</button>';
+  }
+  const list = allItems
+    .map(({ ex, isExtra }) => {
       const st = s.ex[ex.id];
       const done = st.rows.filter(r => r.done).length;
       const open = ui.open === ex.id;
@@ -123,7 +144,11 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
             unitLabel(l.unit || ex.unit) +
             (l.note ? ' · ' + esc(l.note) : '')
           : 'no previous session';
+        const extraHead = isExtra
+          ? `<div class="field" style="margin:0 0 10px"><span class="label">Exercise name (today only)</span><input value="${esc(ex.name)}" placeholder="Exercise name" data-in="extraname" data-e="${ex.id}" aria-label="One-off exercise name"></div>`
+          : '';
         body = `<div class="exb">
+        ${extraHead}
         <div class="last"><span class="label">Last</span><span class="num">${lastTxt}</span>${l && l.ts ? `<span class="dim small">${dateStr(l.ts)}</span>` : ''}<button class="qpill ${ui.ill === ex.id ? 'on' : ''}" data-a="ill" data-e="${ex.id}" aria-label="Show illustration">? Form</button></div>
         ${illPanel(ex, m)}
         <div class="cols"><span></span><span class="label" style="text-align:center">${unitLabel(st.unit)}</span><span class="label" style="text-align:center">reps</span></div>
@@ -136,22 +161,24 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
         </div>`,
           )
           .join('')}
-        ${pl ? `<div class="plates" id="pl-${ex.id}">${pl}</div>` : `<div class="plates" id="pl-${ex.id}" style="display:none"></div>`}
+        <button class="plates" id="pl-${ex.id}" data-a="cyclebar" data-u="${st.unit}" title="Tap to switch bar weight" ${pl ? '' : 'style="display:none"'}>${pl}</button>
         <div class="row2">
           <div class="seg">${UNITS.map(u => `<button class="${st.unit === u ? 'on' : ''}" data-a="unit" data-e="${ex.id}" data-u="${u}">${u}</button>`).join('')}</div>
           <select data-in="rest" data-e="${ex.id}" aria-label="Rest">${[60, 90, 120, 150, 180].map(v => `<option value="${v}" ${st.rest == v ? 'selected' : ''}>Rest ${v}s</option>`).join('')}</select>
         </div>
         <input placeholder="Note (e.g. 2×20 kg)" value="${esc(st.note)}" data-in="note" data-e="${ex.id}">
-        <div class="tools"><button class="btn" data-a="addset" data-e="${ex.id}">+ Set</button><button class="btn" data-a="rmset" data-e="${ex.id}">− Set</button></div>
+        <div class="tools"><button class="btn" data-a="addset" data-e="${ex.id}">+ Set</button><button class="btn" data-a="rmset" data-e="${ex.id}">− Set</button>${isExtra ? `<button class="link" data-a="rmextra" data-e="${ex.id}" style="margin-left:auto;color:var(--danger)">Remove</button>` : ''}</div>
       </div>`;
       }
-      return `<div class="ex ${full ? 'full' : ''}"><div class="exh"><button class="exo" data-a="open" data-e="${ex.id}"><span class="nm">${esc(ex.name)}</span><span class="tg num">${ex.sets}×${esc(ex.reps)}</span><span class="pg num">${done}/${st.rows.length}</span></button></div>${body}</div>`;
+      return `<div class="ex ${full ? 'full' : ''}"><div class="exh"><button class="exo" data-a="open" data-e="${ex.id}"><span class="nm">${esc(ex.name)}${isExtra ? '<span class="ex-extra-tag">today</span>' : ''}</span><span class="tg num">${ex.sets}×${esc(ex.reps)}</span><span class="pg num">${done}/${st.rows.length}</span></button></div>${body}</div>`;
     })
     .join('');
 
-  const any = d.exercises.some(ex => s.ex[ex.id].rows.some(r => r.done));
+  const any = allItems.some(({ ex }) => s.ex[ex.id].rows.some(r => r.done));
   return (
     list +
+    `<button class="btn block" data-a="addextra" style="margin-top:12px">+ Add exercise for today</button>` +
+    feelSection(s.feel, s.sessionNote) +
     `<div class="finish"><button class="btn fill block" data-a="finish" ${any ? '' : 'style="opacity:.4"'}>Finish &amp; log workout</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`
   );
 }
@@ -185,6 +212,7 @@ function amrap(m: ProgramMode, d: WorkoutDay): string {
     <div class="seg">${(['kg', 'lbs'] as const).map(u => `<button class="${(s.unit || 'kg') === u ? 'on' : ''}" data-a="awunit" data-u="${u}">${u}</button>`).join('')}</div>
   </div>
   <div class="row2" style="margin-top:0"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Note (e.g. 16/20 kg)" value="${esc(s.note || '')}" data-in="anote"></div>
+  ${feelSection(s.feel, s.sessionNote)}
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
@@ -267,7 +295,7 @@ function history(): string {
     return '<div class="empty">Nothing logged yet.<br>Finish a workout and it shows up here.</div>';
   }
   const sw = `<div class="seg" style="margin-bottom:12px"><button class="${ui.htab === 'prog' ? 'on' : ''}" data-a="htab" data-t="prog">Progression</button><button class="${ui.htab === 'log' ? 'on' : ''}" data-a="htab" data-t="log">Log</button></div>`;
-  if (ui.htab === 'prog') return `<div class="h2">History</div>${sw}${progList()}`;
+  if (ui.htab === 'prog') return `<div class="h2">History</div>${sw}${feelChart()}${progList()}`;
 
   const bestSoFar: Record<string, number> = {};
   const prs = new Set<string>();
@@ -304,10 +332,12 @@ function history(): string {
               <div><span class="label" style="display:block;margin-bottom:4px">Weight</span><input placeholder="e.g. 16 kg" value="${esc(h.weight || '')}" data-in="hlamrap" data-id="${h.id}" data-f="weight" aria-label="Weight"></div>
             </div>
             <div class="field" style="margin-bottom:4px"><span class="label">Note</span><input placeholder="Note" value="${esc(h.note || '')}" data-in="hlamrap" data-id="${h.id}" data-f="note" aria-label="Note"></div>
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {
           body =
+            (h.sessionNote ? `<div class="ln dim">“${esc(h.sessionNote)}”</div>` : '') +
             `<div class="ln"><span>${mmss(h.elapsed || h.dur)} of ${mmss(h.dur)}</span><span class="dim">${esc(h.weight || '')}</span></div>` +
             (h.note ? `<div class="ln dim">${esc(h.note)}</div>` : '') +
             (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
@@ -340,22 +370,26 @@ function history(): string {
           body = `<div class="log-ed">
             <div class="modebar" style="padding-top:0"><span class="label">Edit workout</span><button class="link acc" data-a="editlogdone">Done</button></div>
             ${exBlocks}
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {
-          body = h.entries
-            .map(
-              e =>
-                `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
-            )
-            .join('');
+          body =
+            (h.sessionNote ? `<div class="ln dim">“${esc(h.sessionNote)}”</div>` : '') +
+            h.entries
+              .map(
+                e =>
+                  `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
+              )
+              .join('');
         }
       }
       if (open && !editing) {
         body += `<div class="tools"><button class="link acc" data-a="editlog" data-id="${h.id}">Edit entry</button><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>`;
       }
       const d = new Date(h.ts);
-      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${sum}</span></button>${open ? `<div class="logb ${editing ? 'editing' : ''}">${body}</div>` : ''}</div>`;
+      const fm = feelMeta(h.feel);
+      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${fm ? fm.e + ' ' : ''}${sum}</span></button>${open ? `<div class="logb ${editing ? 'editing' : ''}">${body}</div>` : ''}</div>`;
     })
     .join('');
 
@@ -508,11 +542,15 @@ function data(): string {
   const sw = (k: 'sound' | 'vibrate', label: string) =>
     `<label data-a="set" data-k="${k}"><span>${label}</span><span class="sw ${S.settings[k] ? 'on' : ''}"></span></label>`;
   const backendLabel = storage.backend === 'indexeddb' ? 'IndexedDB' : 'localStorage';
+  const barKg = S.settings.barKg ?? 20;
+  const barLbs = S.settings.barLbs ?? 45;
   return `<div class="h2">Data</div>
   <p class="dim">Everything lives offline on this device (${backendLabel}). Export to keep your own copy or move devices.</p>
   <div class="btnrow"><button class="btn fill" data-a="expjson">Export JSON</button><button class="btn" data-a="expcsv">Export CSV</button><button class="btn" data-a="impjson">Import JSON</button></div>
   <p class="dim small">JSON contains all programs, sessions and history. CSV contains history only. Import replaces current data.</p>
   <div class="h2">Settings</div><div class="set-list">${sw('sound', 'Timer sounds')}${sw('vibrate', 'Vibration')}</div>
+  <div class="set-row"><span>Barbell (kg)</span><div class="seg">${[20, 15, 10].map(v => `<button class="${barKg === v ? 'on' : ''}" data-a="barkg" data-v="${v}">${v} kg</button>`).join('')}</div></div>
+  <div class="set-row"><span>Barbell (lbs)</span><div class="seg">${[45, 35, 15].map(v => `<button class="${barLbs === v ? 'on' : ''}" data-a="barlbs" data-v="${v}">${v} lb</button>`).join('')}</div></div>
   <div class="btnrow" style="margin-top:24px"><button class="btn warn" data-a="wipe">Erase all data</button></div>`;
 }
 

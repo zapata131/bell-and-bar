@@ -1,4 +1,15 @@
-import { esc, getState } from './state';
+import { dateStr, esc, getState, ui } from './state';
+import type { FeelScore } from './types';
+
+export const FEELS: ReadonlyArray<{ v: FeelScore; e: string; l: string }> = [
+  { v: 1, e: '😫', l: 'Drained' },
+  { v: 2, e: '😕', l: 'Low' },
+  { v: 3, e: '😐', l: 'Okay' },
+  { v: 4, e: '🙂', l: 'Good' },
+  { v: 5, e: '🔥', l: 'Strong' },
+];
+
+export const feelMeta = (v?: FeelScore) => FEELS.find(f => f.v === v);
 
 export interface ChartItem {
   lab: string;
@@ -137,4 +148,27 @@ export function weekChart(): string {
   });
   if (!items.some(i => i.v)) return '';
   return `<div class="wk"><div class="label">Sessions per week · last 8 weeks</div>${chartSvg(items, 'bar', 7, null, true)}</div>`;
+}
+
+export function feelChart(): string {
+  const S = getState();
+  const rated = S.history.filter(h => h.feel != null).slice(-16);
+  if (!rated.length) return '';
+  const items = rated.map(h => ({
+    lab: dateStr(h.ts).replace(/ \d{4}$/, ''),
+    v: h.feel!,
+    tip: dateStr(h.ts),
+  }));
+  const sel = Math.min(ui.fp == null ? items.length - 1 : ui.fp, items.length - 1);
+  const picked = rated[sel];
+  const meta = feelMeta(picked.feel);
+  const noteHtml = picked.sessionNote
+    ? `<div class="feel-note">“${esc(picked.sessionNote)}”</div>`
+    : '';
+  return `<div class="wk" style="margin-bottom:12px">
+    <div class="label">How you felt · last ${rated.length} rated</div>
+    <div class="rd"><span class="dim">${items[sel].tip} · ${esc(picked.dayName)}</span><span>${meta ? `${meta.e} <b>${meta.l}</b>` : ''}</span></div>
+    ${noteHtml}
+    ${chartSvg(items, 'line', sel, 'fpt', true)}
+  </div>`;
 }

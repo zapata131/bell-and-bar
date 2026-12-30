@@ -192,4 +192,54 @@ test.describe('Bell & Bar smoke tests', () => {
       '100×6 kg',
     );
   });
+
+  test('supports configurable bar weight, lbs plate math, one-off exercises, and feel/session note chart', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // 1. Configurable bar weight & lbs plate math
+    await page.getByRole('button', { name: /Barbell Squat/i }).click();
+    await expect(page.locator('.plates')).toContainText('20 kg bar · 25+25 /side');
+
+    // Switch Barbell Squat to lbs and enter 225 -> 45 lb bar + 45+45 /side
+    await page.getByRole('button', { name: 'lbs', exact: true }).click();
+    const wInput = page.locator('input[data-in="set"][data-i="0"][data-f="w"]');
+    await wInput.fill('225');
+    await expect(page.locator('.plates')).toContainText('45 lb bar · 45+45 /side');
+
+    // Tap plate readout to cycle to 35 lb bar (225 - 35 = 190 -> 95/side = 45+45+5)
+    await page.locator('.plates').click();
+    await expect(page.locator('.plates')).toContainText('35 lb bar · 45+45+5 /side');
+
+    // 2. Add one-off exercise for today only
+    await page.getByRole('button', { name: /\+ Add exercise for today/i }).click();
+    await page.getByLabel('One-off exercise name').fill('Cable Flyes');
+    await page.getByRole('button', { name: 'Complete set 1' }).click();
+
+    // 3. Set "How did it feel?" and session note
+    await page.getByRole('button', { name: 'Strong' }).click();
+    await page.getByLabel('Session note').fill('Great sleep, fast bar speed');
+
+    // Finish & log workout
+    await page.getByRole('button', { name: /Finish & log workout/i }).click();
+    await expect(page.locator('#toast')).toContainText('Logged');
+
+    // Confirm one-off exercise did NOT mutate the Day A program template
+    await page.getByRole('button', { name: 'Day A' }).click();
+    await expect(page.locator('#app').getByText('Cable Flyes')).toHaveCount(0);
+
+    // Confirm History -> Progression shows Feel chart + note + Cable Flyes
+    await page.locator('#n-history').click();
+    await expect(page.getByText(/How you felt/i)).toBeVisible();
+    await expect(page.getByText('Strong')).toBeVisible();
+    await expect(page.getByText(/Great sleep, fast bar speed/)).toBeVisible();
+    await expect(page.locator('#app').getByRole('button', { name: /Cable Flyes/i })).toBeVisible();
+
+    // Confirm History -> Log shows feel emoji and session note
+    await page.getByRole('button', { name: 'Log' }).click();
+    await expect(page.locator('.logh').first()).toContainText('🔥');
+    await page.locator('.logh').first().click();
+    await expect(page.locator('.logb')).toContainText('Great sleep, fast bar speed');
+  });
 });

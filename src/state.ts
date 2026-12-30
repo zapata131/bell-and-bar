@@ -41,7 +41,7 @@ export function seedState(): AppState {
 
   return {
     v: 1,
-    settings: { sound: true, vibrate: true },
+    settings: { sound: true, vibrate: true, barKg: 20, barLbs: 45 },
     sel: {},
     sessions: {},
     history: [],
@@ -182,7 +182,9 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
   s.sel = s.sel || {};
   s.sessions = s.sessions || {};
   s.history = s.history || [];
-  s.settings = s.settings || { sound: true, vibrate: true };
+  s.settings = s.settings || { sound: true, vibrate: true, barKg: 20, barLbs: 45 };
+  if (s.settings.barKg == null) s.settings.barKg = 20;
+  if (s.settings.barLbs == null) s.settings.barLbs = 45;
 
   /* One-off language cleanup & new pre-loaded programs for already-saved data. */
   const fix: Record<string, string> = {
@@ -246,6 +248,7 @@ export const ui: UiState = {
   exView: null,
   cm: 'e1',
   cp: null,
+  fp: null,
   openLog: null,
   editLog: null,
   rest: null,
@@ -339,7 +342,8 @@ export function strengthSession(d: WorkoutDay): StrengthSession {
     s = { started: Date.now(), ex: {} };
     state.sessions[d.id] = s;
   }
-  d.exercises.forEach(ex => {
+  const allExercises = [...d.exercises, ...(s.extra || [])];
+  allExercises.forEach(ex => {
     if (s!.ex[ex.id]) return;
     const l = lastFor(ex);
     const rows = [];

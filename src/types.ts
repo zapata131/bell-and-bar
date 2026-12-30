@@ -50,10 +50,15 @@ export interface ExerciseSessionState {
   rows: SetRow[];
 }
 
+export type FeelScore = 1 | 2 | 3 | 4 | 5;
+
 export interface StrengthSession {
   started: number;
   activeAt?: number;
   ex: Record<string, ExerciseSessionState>;
+  extra?: Exercise[];
+  feel?: FeelScore;
+  sessionNote?: string;
 }
 
 export interface AmrapFired {
@@ -75,6 +80,8 @@ export interface AmrapSession {
   w: number;
   unit: 'kg' | 'lbs';
   note: string;
+  feel?: FeelScore;
+  sessionNote?: string;
   /** Legacy string weight field from older versions */
   weight?: string;
 }
@@ -102,6 +109,8 @@ export interface StrengthHistoryEntry {
   dayId: string;
   dayName: string;
   entries: LoggedStrengthEntry[];
+  feel?: FeelScore;
+  sessionNote?: string;
 }
 
 export interface AmrapHistoryEntry {
@@ -119,6 +128,8 @@ export interface AmrapHistoryEntry {
   dur: number;
   elapsed: number;
   items: string[];
+  feel?: FeelScore;
+  sessionNote?: string;
 }
 
 export type HistoryEntry = StrengthHistoryEntry | AmrapHistoryEntry;
@@ -126,6 +137,8 @@ export type HistoryEntry = StrengthHistoryEntry | AmrapHistoryEntry;
 export interface AppSettings {
   sound: boolean;
   vibrate: boolean;
+  barKg?: number;
+  barLbs?: number;
 }
 
 export interface AppState {
@@ -162,6 +175,7 @@ export interface UiState {
   exView: ExerciseViewState | null;
   cm: ChartMetric;
   cp: number | null;
+  fp: number | null;
   openLog: string | null;
   editLog: string | null;
   rest: RestTimerState | null;
