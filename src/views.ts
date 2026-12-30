@@ -1,4 +1,4 @@
-import { FEELS, chartSvg, feelChart, feelMeta, fmtV, miniSpark, weekChart } from './charts';
+import { FEELS, chartSvg, feelChart, feelIcon, feelMeta, fmtV, miniSpark, weekChart } from './charts';
 import { illPanel, qBtn } from './illustrations';
 import {
   $,
@@ -35,7 +35,9 @@ export function render(): void {
       (ui.tab === 'train'
         ? ui.edit
           ? editor()
-          : train()
+          : ui.summary
+            ? summary()
+            : train()
         : ui.tab === 'history'
           ? ui.exView
             ? exDetail()
@@ -79,10 +81,63 @@ function feelSection(feel?: number, sessionNote?: string): string {
     <span class="label">How did it feel?</span>
     <div class="feel-row">${FEELS.map(
       f =>
-        `<button class="feel-btn ${feel === f.v ? 'on' : ''}" data-a="feel" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`,
+        `<button class="feel-btn ${feel === f.v ? 'on' : ''}" data-a="feel" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 20)}<span class="fl">${f.l}</span></button>`,
     ).join('')}</div>
     <input placeholder="Session note (sleep, energy, gym...)" value="${esc(sessionNote || '')}" data-in="snote" aria-label="Session note">
   </div>`;
+}
+
+function summary(): string {
+  const m = mode();
+  const d = m && dayOf(m);
+  if (!m || !d) return '';
+  if (m.type === 'strength') {
+    const s = strengthSession(d);
+    const allEx = [...d.exercises, ...(s.extra || [])];
+    const doneEntries = allEx
+      .map(ex => {
+        const st = s.ex[ex.id];
+        const sets = st ? st.rows.filter(r => r.done) : [];
+        return sets.length ? { ex, st, sets } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    const totalSets = doneEntries.reduce((a, e) => a + e.sets.length, 0);
+    const elapsedSec = s.activeAt ? Math.max(0, Math.round((Date.now() - s.activeAt) / 1000)) : 0;
+    const rows = doneEntries
+      .map(
+        ({ ex, st, sets }) =>
+          `<div class="sum-row"><span class="nm">${esc(ex.name)}</span><span class="num dim">${sets.map(r => `${fmtN(r.w)}×${r.r}`).join(' ')} ${st.unit === 'res' ? 'res' : st.unit}</span></div>`,
+      )
+      .join('');
+    return `<button class="link" data-a="sumback">← Back to workout</button>
+      <div class="h2" style="margin-top:4px">Workout Summary</div>
+      <div class="label">${esc(m.name)} · ${esc(d.name)}</div>
+      <div class="stats">
+        <div><span class="label">Exercises</span><span class="v">${doneEntries.length}</span></div>
+        <div><span class="label">Sets</span><span class="v">${totalSets}</span></div>
+        <div><span class="label">Elapsed</span><span class="v">${elapsedSec ? mmss(elapsedSec) : '–'}</span></div>
+      </div>
+      <div class="sum-list">${rows}</div>
+      ${feelSection(s.feel, s.sessionNote)}
+      <div class="finish"><button class="btn acc block" data-a="confirmlog">Save workout</button></div>`;
+  } else {
+    const s = amrapSession(d);
+    const elapsed = Math.max(0, s.dur - s.left);
+    const wStr = s.w > 0 ? `${fmtN(s.w)} ${s.unit || 'kg'}` : '–';
+    const rStr = `${s.rounds}${s.partial ? '+' + esc(s.partial) : ''}`;
+    const items = d.exercises.map(ex => `<div class="sum-row"><span class="dim">${esc(ex.name)}</span></div>`).join('');
+    return `<button class="link" data-a="sumback">← Back to workout</button>
+      <div class="h2" style="margin-top:4px">Workout Summary</div>
+      <div class="label">${esc(m.name)} · ${esc(d.name)}</div>
+      <div class="stats">
+        <div><span class="label">Rounds</span><span class="v">${rStr}</span></div>
+        <div><span class="label">Time</span><span class="v">${mmss(elapsed)}</span></div>
+        <div><span class="label">Weight</span><span class="v">${esc(wStr)}</span></div>
+      </div>
+      <div class="sum-list">${items}</div>
+      ${feelSection(s.feel, s.sessionNote)}
+      <div class="finish"><button class="btn acc block" data-a="confirmlog">Save AMRAP</button></div>`;
+  }
 }
 
 function head(): string {
@@ -97,12 +152,12 @@ function head(): string {
   const d = m && dayOf(m);
   const sess = d && S.sessions[d.id];
   const elap =
-    ui.tab === 'train' && !ui.edit && sess && sess.activeAt
+    ui.tab === 'train' && !ui.edit && !ui.summary && sess && sess.activeAt
       ? `<span class="elap" id="elap">${mmss((Date.now() - sess.activeAt) / 1000)}</span>`
       : '';
   return (
     `<div class="mast"><span class="mark">Bell<i>&amp;</i>Bar</span><span><span class="label">${new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>${elap}</span></div>` +
-    (ui.tab === 'train'
+    (ui.tab === 'train' && !ui.summary
       ? `<div class="pills">${pills}<button class="pill add" data-a="newmode">+ New Program</button></div>`
       : '')
   );
@@ -178,7 +233,6 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
   return (
     list +
     `<button class="btn block" data-a="addextra" style="margin-top:12px">+ Add exercise for today</button>` +
-    feelSection(s.feel, s.sessionNote) +
     `<div class="finish"><button class="btn fill block" data-a="finish" ${any ? '' : 'style="opacity:.4"'}>Finish &amp; log workout</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`
   );
 }
@@ -212,7 +266,6 @@ function amrap(m: ProgramMode, d: WorkoutDay): string {
     <div class="seg">${(['kg', 'lbs'] as const).map(u => `<button class="${(s.unit || 'kg') === u ? 'on' : ''}" data-a="awunit" data-u="${u}">${u}</button>`).join('')}</div>
   </div>
   <div class="row2" style="margin-top:0"><input class="num" inputmode="numeric" placeholder="Partial reps" value="${esc(s.partial)}" data-in="partial"><input placeholder="Note (e.g. 16/20 kg)" value="${esc(s.note || '')}" data-in="anote"></div>
-  ${feelSection(s.feel, s.sessionNote)}
   <div class="finish"><button class="btn fill block" data-a="finish">Finish &amp; log AMRAP</button><div class="tools"><button class="link" data-a="discard">Discard session</button></div></div>`;
 }
 
@@ -332,7 +385,7 @@ function history(): string {
               <div><span class="label" style="display:block;margin-bottom:4px">Weight</span><input placeholder="e.g. 16 kg" value="${esc(h.weight || '')}" data-in="hlamrap" data-id="${h.id}" data-f="weight" aria-label="Weight"></div>
             </div>
             <div class="field" style="margin-bottom:4px"><span class="label">Note</span><input placeholder="Note" value="${esc(h.note || '')}" data-in="hlamrap" data-id="${h.id}" data-f="note" aria-label="Note"></div>
-            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {
@@ -370,7 +423,7 @@ function history(): string {
           body = `<div class="log-ed">
             <div class="modebar" style="padding-top:0"><span class="label">Edit workout</span><button class="link acc" data-a="editlogdone">Done</button></div>
             ${exBlocks}
-            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}"><span class="em">${f.e}</span><span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
+            <div class="field" style="margin-bottom:4px"><span class="label">How did it feel?</span><div class="feel-row">${FEELS.map(f => `<button class="feel-btn ${h.feel === f.v ? 'on' : ''}" data-a="hlfeel" data-id="${h.id}" data-v="${f.v}" aria-label="${f.l}">${feelIcon(f.v, 18)}<span class="fl">${f.l}</span></button>`).join('')}</div><input placeholder="Session note" value="${esc(h.sessionNote || '')}" data-in="hlsnote" data-id="${h.id}" aria-label="Session note"></div>
             <div class="tools"><button class="link" data-a="dellog" data-id="${h.id}" style="color:var(--danger)">Delete entry</button></div>
           </div>`;
         } else {
@@ -389,7 +442,7 @@ function history(): string {
       }
       const d = new Date(h.ts);
       const fm = feelMeta(h.feel);
-      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small">${fm ? fm.e + ' ' : ''}${sum}</span></button>${open ? `<div class="logb ${editing ? 'editing' : ''}">${body}</div>` : ''}</div>`;
+      return `<div class="log"><button class="logh" data-a="log" data-id="${h.id}"><span class="d">${d.toLocaleDateString(undefined, { day: '2-digit' })}<br>${d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span><span class="t">${esc(h.dayName)}<br><span class="dim small">${esc(h.modeName)}</span></span><span class="num dim small feel-badge" ${fm ? `title="${fm.l}"` : ''}>${fm ? feelIcon(h.feel, 15) : ''}${sum}</span></button>${open ? `<div class="logb ${editing ? 'editing' : ''}">${body}</div>` : ''}</div>`;
     })
     .join('');
 

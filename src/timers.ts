@@ -36,7 +36,7 @@ export function syncWakeLock(): void {
 
 export function syncRestBar(): void {
   const m = mode();
-  const show = !!ui.rest && ui.tab === 'train' && !ui.edit && !!m && m.type === 'strength';
+  const show = !!ui.rest && ui.tab === 'train' && !ui.edit && !ui.summary && !!m && m.type === 'strength';
   $('#rest')?.classList.toggle('show', show);
 }
 

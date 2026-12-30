@@ -1,15 +1,62 @@
 import { dateStr, esc, getState, ui } from './state';
 import type { FeelScore } from './types';
 
-export const FEELS: ReadonlyArray<{ v: FeelScore; e: string; l: string }> = [
-  { v: 1, e: '😫', l: 'Drained' },
-  { v: 2, e: '😕', l: 'Low' },
-  { v: 3, e: '😐', l: 'Okay' },
-  { v: 4, e: '🙂', l: 'Good' },
-  { v: 5, e: '🔥', l: 'Strong' },
+export const FEELS: ReadonlyArray<{ v: FeelScore; l: string }> = [
+  { v: 1, l: 'Gassed' },
+  { v: 2, l: 'Heavy' },
+  { v: 3, l: 'Solid' },
+  { v: 4, l: 'Strong' },
+  { v: 5, l: 'Peak' },
 ];
 
 export const feelMeta = (v?: FeelScore) => FEELS.find(f => f.v === v);
+
+/** Minimalist monochrome barbell-plate SVG icon for each feel level (1–5). */
+export function feelIcon(v?: FeelScore, size = 24): string {
+  if (!v) return '';
+  const w = Math.round(size * 1.4);
+  const h = size;
+  let inner = '';
+  switch (v) {
+    case 1: // Bare bar (gassed)
+      inner = `<line x1="3" y1="12" x2="25" y2="12" stroke-width="1.6"/>
+        <line x1="7" y1="9.5" x2="7" y2="14.5" stroke-width="1.6"/>
+        <line x1="21" y1="9.5" x2="21" y2="14.5" stroke-width="1.6"/>`;
+      break;
+    case 2: // 1 plate per side (heavy)
+      inner = `<line x1="2" y1="12" x2="26" y2="12" stroke-width="1.6"/>
+        <rect x="5" y="7" width="3" height="10" rx="1" fill="currentColor" stroke="none"/>
+        <rect x="20" y="7" width="3" height="10" rx="1" fill="currentColor" stroke="none"/>`;
+      break;
+    case 3: // 2 plates per side (solid)
+      inner = `<line x1="2" y1="12" x2="26" y2="12" stroke-width="1.6"/>
+        <rect x="4" y="8" width="2.4" height="8" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="7.4" y="6" width="2.8" height="12" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="17.8" y="6" width="2.8" height="12" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="21.6" y="8" width="2.4" height="8" rx="0.8" fill="currentColor" stroke="none"/>`;
+      break;
+    case 4: // 3 plates per side (strong)
+      inner = `<line x1="1.5" y1="12" x2="26.5" y2="12" stroke-width="1.6"/>
+        <rect x="3" y="8.5" width="2.1" height="7" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="5.9" y="6.8" width="2.3" height="10.4" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="9" y="5" width="2.6" height="14" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="16.4" y="5" width="2.6" height="14" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="19.8" y="6.8" width="2.3" height="10.4" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="22.9" y="8.5" width="2.1" height="7" rx="0.7" fill="currentColor" stroke="none"/>`;
+      break;
+    case 5: // 3 plates per side + peak spark
+      inner = `<path d="M14 1.5 L15.1 4.2 L17.8 5.2 L15.1 6.2 L14 8.9 L12.9 6.2 L10.2 5.2 L12.9 4.2 Z" fill="currentColor" stroke="none"/>
+        <line x1="1.5" y1="14" x2="26.5" y2="14" stroke-width="1.6"/>
+        <rect x="3" y="10.8" width="2.1" height="6.4" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="5.9" y="9.2" width="2.3" height="9.6" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="9" y="7.8" width="2.6" height="12.4" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="16.4" y="7.8" width="2.6" height="12.4" rx="0.8" fill="currentColor" stroke="none"/>
+        <rect x="19.8" y="9.2" width="2.3" height="9.6" rx="0.7" fill="currentColor" stroke="none"/>
+        <rect x="22.9" y="10.8" width="2.1" height="6.4" rx="0.7" fill="currentColor" stroke="none"/>`;
+      break;
+  }
+  return `<svg class="feel-ico" width="${w}" height="${h}" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
 
 export interface ChartItem {
   lab: string;
@@ -167,7 +214,7 @@ export function feelChart(): string {
     : '';
   return `<div class="wk" style="margin-bottom:12px">
     <div class="label">How you felt · last ${rated.length} rated</div>
-    <div class="rd"><span class="dim">${items[sel].tip} · ${esc(picked.dayName)}</span><span>${meta ? `${meta.e} <b>${meta.l}</b>` : ''}</span></div>
+    <div class="rd"><span class="dim">${items[sel].tip} · ${esc(picked.dayName)}</span><span class="feel-rd">${meta ? `${feelIcon(picked.feel, 16)}<b>${meta.l}</b>` : ''}</span></div>
     ${noteHtml}
     ${chartSvg(items, 'line', sel, 'fpt', true)}
   </div>`;
