@@ -1,0 +1,21 @@
+{
+  "name": "bell-and-bar",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Minimalist, offline-first personal gym workout tracker PWA",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-pwa": "^1.0.0"
+  }
+}
