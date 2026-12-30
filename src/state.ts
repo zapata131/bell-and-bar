@@ -319,9 +319,10 @@ export function lastFor(ex: Exercise): LastPerformance | null {
     const h = state.history[i];
     if (h.type !== 'strength') continue;
     const e = h.entries.find(entry => key(entry.name) === key(ex.name));
-    if (e && e.sets.length) {
+    const workSets = e ? e.sets.filter(s => !s.warmup) : [];
+    if (e && workSets.length) {
       return {
-        sets: e.sets.map(s => [s.w, s.r]),
+        sets: workSets.map(s => [s.w, s.r]),
         unit: e.unit,
         note: e.note,
         ts: h.ts,

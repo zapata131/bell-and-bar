@@ -101,12 +101,12 @@ function summary(): string {
         return sets.length ? { ex, st, sets } : null;
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-    const totalSets = doneEntries.reduce((a, e) => a + e.sets.length, 0);
+    const totalSets = doneEntries.reduce((a, e) => a + e.sets.filter(r => !r.warmup).length, 0);
     const elapsedSec = s.activeAt ? Math.max(0, Math.round((Date.now() - s.activeAt) / 1000)) : 0;
     const rows = doneEntries
       .map(
         ({ ex, st, sets }) =>
-          `<div class="sum-row"><span class="nm">${esc(ex.name)}</span><span class="num dim">${sets.map(r => `${fmtN(r.w)}×${r.r}`).join(' ')} ${st.unit === 'res' ? 'res' : st.unit}</span></div>`,
+          `<div class="sum-row"><span class="nm">${esc(ex.name)}</span><span class="num dim">${sets.map(r => `${r.warmup ? 'W ' : ''}${fmtN(r.w)}×${r.r}`).join('  ')} ${st.unit === 'res' ? 'res' : st.unit}</span></div>`,
       )
       .join('');
     return `<button class="link" data-a="sumback">← Back to workout</button>
@@ -186,9 +186,11 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
   const list = allItems
     .map(({ ex, isExtra }) => {
       const st = s.ex[ex.id];
-      const done = st.rows.filter(r => r.done).length;
+      const workRows = st.rows.filter(r => !r.warmup);
+      const done = workRows.filter(r => r.done).length;
       const open = ui.open === ex.id;
-      const full = done === st.rows.length;
+      const full = workRows.length > 0 && done === workRows.length;
+      const hasWarm = st.rows.some(r => r.warmup);
       let body = '';
       if (open) {
         const l = lastFor(ex);
@@ -202,30 +204,34 @@ function strength(m: ProgramMode, d: WorkoutDay): string {
         const extraHead = isExtra
           ? `<div class="field" style="margin:0 0 10px"><span class="label">Exercise name (today only)</span><input value="${esc(ex.name)}" placeholder="Exercise name" data-in="extraname" data-e="${ex.id}" aria-label="One-off exercise name"></div>`
           : '';
+        let workIdx = 0;
+        const rowHtml = st.rows
+          .map((r, i) => {
+            const label = r.warmup ? 'W' : String(++workIdx);
+            const aria = r.warmup ? `Complete warm-up set ${i + 1}` : `Complete set ${workIdx}`;
+            return `<div class="set ${r.done ? 'done' : !r.edited ? 'prefill' : ''}">
+          <button class="chk ${r.warmup ? 'warm' : ''} ${r.done ? 'on' : ''}" data-a="chk" data-e="${ex.id}" data-i="${i}" aria-label="${aria}">${label}</button>
+          <div class="stp"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="w" data-s="-1">−</button><input class="num" inputmode="decimal" value="${fmtN(r.w)}" data-in="set" data-e="${ex.id}" data-i="${i}" data-f="w"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="w" data-s="1">+</button></div>
+          <div class="stp"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="r" data-s="-1">−</button><input class="num" inputmode="numeric" value="${r.r}" data-in="set" data-e="${ex.id}" data-i="${i}" data-f="r"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="r" data-s="1">+</button></div>
+        </div>`;
+          })
+          .join('');
         body = `<div class="exb">
         ${extraHead}
         <div class="last"><span class="label">Last</span><span class="num">${lastTxt}</span>${l && l.ts ? `<span class="dim small">${dateStr(l.ts)}</span>` : ''}<button class="qpill ${ui.ill === ex.id ? 'on' : ''}" data-a="ill" data-e="${ex.id}" aria-label="Show illustration">? Form</button></div>
         ${illPanel(ex, m)}
         <div class="cols"><span></span><span class="label" style="text-align:center">${unitLabel(st.unit)}</span><span class="label" style="text-align:center">reps</span></div>
-        ${st.rows
-          .map(
-            (r, i) => `<div class="set ${r.done ? 'done' : !r.edited ? 'prefill' : ''}">
-          <button class="chk ${r.done ? 'on' : ''}" data-a="chk" data-e="${ex.id}" data-i="${i}" aria-label="Complete set ${i + 1}">${i + 1}</button>
-          <div class="stp"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="w" data-s="-1">−</button><input class="num" inputmode="decimal" value="${fmtN(r.w)}" data-in="set" data-e="${ex.id}" data-i="${i}" data-f="w"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="w" data-s="1">+</button></div>
-          <div class="stp"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="r" data-s="-1">−</button><input class="num" inputmode="numeric" value="${r.r}" data-in="set" data-e="${ex.id}" data-i="${i}" data-f="r"><button data-a="adj" data-e="${ex.id}" data-i="${i}" data-f="r" data-s="1">+</button></div>
-        </div>`,
-          )
-          .join('')}
+        ${rowHtml}
         <button class="plates" id="pl-${ex.id}" data-a="cyclebar" data-u="${st.unit}" title="Tap to switch bar weight" ${pl ? '' : 'style="display:none"'}>${pl}</button>
         <div class="row2">
           <div class="seg">${UNITS.map(u => `<button class="${st.unit === u ? 'on' : ''}" data-a="unit" data-e="${ex.id}" data-u="${u}">${u}</button>`).join('')}</div>
           <select data-in="rest" data-e="${ex.id}" aria-label="Rest">${[60, 90, 120, 150, 180].map(v => `<option value="${v}" ${st.rest == v ? 'selected' : ''}>Rest ${v}s</option>`).join('')}</select>
         </div>
         <input placeholder="Note (e.g. 2×20 kg)" value="${esc(st.note)}" data-in="note" data-e="${ex.id}">
-        <div class="tools"><button class="btn" data-a="addset" data-e="${ex.id}">+ Set</button><button class="btn" data-a="rmset" data-e="${ex.id}">− Set</button>${isExtra ? `<button class="link" data-a="rmextra" data-e="${ex.id}" style="margin-left:auto;color:var(--danger)">Remove</button>` : ''}</div>
+        <div class="tools" style="flex-wrap:wrap"><button class="btn" data-a="addwarm" data-e="${ex.id}">+ Warm-up</button>${hasWarm ? `<button class="btn" data-a="rmwarm" data-e="${ex.id}">− Warm-up</button>` : ''}<button class="btn" data-a="addset" data-e="${ex.id}">+ Set</button><button class="btn" data-a="rmset" data-e="${ex.id}">− Set</button>${isExtra ? `<button class="link" data-a="rmextra" data-e="${ex.id}" style="margin-left:auto;color:var(--danger)">Remove</button>` : ''}</div>
       </div>`;
       }
-      return `<div class="ex ${full ? 'full' : ''}"><div class="exh"><button class="exo" data-a="open" data-e="${ex.id}"><span class="nm">${esc(ex.name)}${isExtra ? '<span class="ex-extra-tag">today</span>' : ''}</span><span class="tg num">${ex.sets}×${esc(ex.reps)}</span><span class="pg num">${done}/${st.rows.length}</span></button></div>${body}</div>`;
+      return `<div class="ex ${full ? 'full' : ''}"><div class="exh"><button class="exo" data-a="open" data-e="${ex.id}"><span class="nm">${esc(ex.name)}${isExtra ? '<span class="ex-extra-tag">today</span>' : ''}</span><span class="tg num">${ex.sets}×${esc(ex.reps)}</span><span class="pg num">${done}/${workRows.length}</span></button></div>${body}</div>`;
     })
     .join('');
 
@@ -298,10 +304,12 @@ function progList(): string {
       });
     } else {
       h.entries.forEach(e => {
+        const workSets = e.sets.filter(s => !s.warmup);
+        if (!workSets.length) return;
         const k = key(e.name);
-        const best = e.sets.reduce(
+        const best = workSets.reduce(
           (b, s) => (e1rm(s.w, s.r) > e1rm(b.w, b.r) ? s : b),
-          e.sets[0] || { w: 0, r: 0 },
+          workSets[0],
         );
         if (!exMap.has(k)) exMap.set(k, { k, n: e.name, unit: e.unit, pts: [] });
         const o = exMap.get(k)!;
@@ -355,8 +363,10 @@ function history(): string {
   S.history.forEach(h => {
     if (h.type !== 'strength') return;
     h.entries.forEach(e => {
+      const workSets = e.sets.filter(s => !s.warmup);
+      if (!workSets.length) return;
       const k = key(e.name);
-      const mx = Math.max(0, ...e.sets.map(s => e1rm(s.w, s.r)));
+      const mx = Math.max(0, ...workSets.map(s => e1rm(s.w, s.r)));
       if (mx > (bestSoFar[k] || 0)) {
         if (bestSoFar[k]) prs.add(`${h.id}:${k}`);
         bestSoFar[k] = mx;
@@ -394,7 +404,7 @@ function history(): string {
             (h.items || []).map(n => `<div class="ln dim">${esc(n)}</div>`).join('');
         }
       } else {
-        sum = `${h.entries.reduce((a, e) => a + e.sets.length, 0)} sets`;
+        sum = `${h.entries.reduce((a, e) => a + e.sets.filter(s => !s.warmup).length, 0)} sets`;
         if (editing) {
           const exBlocks = h.entries
             .map(
@@ -430,7 +440,7 @@ function history(): string {
             h.entries
               .map(
                 e =>
-                  `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
+                  `<div class="ln"><button data-a="exview" data-k="${esc(key(e.name))}" data-n="${esc(e.name)}">${esc(e.name)}${prs.has(`${h.id}:${key(e.name)}`) ? '<span class="pr">PR</span>' : ''}</button><span class="num dim">${e.sets.map(s => `${s.warmup ? 'W ' : ''}${fmtN(s.w)}×${s.r}`).join(' ')} ${e.unit === 'res' ? 'res' : e.unit}</span></div>`,
               )
               .join('');
         }
@@ -515,19 +525,21 @@ function exDetail(): string {
     if (h.type !== 'strength') return;
     h.entries.forEach(e => {
       if (key(e.name) !== k) return;
-      const best = e.sets.reduce(
+      const workSets = e.sets.filter(s => !s.warmup);
+      if (!workSets.length) return;
+      const best = workSets.reduce(
         (b, s) => (e1rm(s.w, s.r) > e1rm(b.w, b.r) ? s : b),
-        e.sets[0] || { w: 0, r: 0 },
+        workSets[0],
       );
       const num = (v: number) => +v || 0;
       pts.push({
         ts: h.ts,
         unit: e.unit,
-        sets: e.sets,
+        sets: workSets,
         e1: e1rm(best.w, best.r),
-        top: Math.max(0, ...e.sets.map(s => num(s.w))),
-        vol: e.sets.reduce((a, s) => a + num(s.w) * num(s.r), 0),
-        reps: Math.max(0, ...e.sets.map(s => num(s.r))),
+        top: Math.max(0, ...workSets.map(s => num(s.w))),
+        vol: workSets.reduce((a, s) => a + num(s.w) * num(s.r), 0),
+        reps: Math.max(0, ...workSets.map(s => num(s.r))),
       });
     });
   });
