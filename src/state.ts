@@ -98,7 +98,7 @@ export function seedState(): AppState {
       },
       {
         id: uid(),
-        name: 'Laura A/B',
+        name: 'Lower / Glutes (A/B)',
         type: 'strength',
         female: true,
         days: [
@@ -192,7 +192,8 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     'Día B': 'Day B',
     '20 Sentadillas': '20 Air Squats',
     'New Mode': 'New Program',
-    'Full Body (Glutes A/B)': 'Laura A/B',
+    'Full Body (Glutes A/B)': 'Lower / Glutes (A/B)',
+    'Laura A/B': 'Lower / Glutes (A/B)',
   };
   s.modes.forEach(m => {
     if (fix[m.name]) m.name = fix[m.name];
@@ -216,8 +217,8 @@ export function normalizeState(raw: AppState | null | undefined): AppState {
     }
   });
   if (!s.lauraV3) {
-    const fresh = seedState().modes.find(m => m.name === 'Laura A/B');
-    const idx = s.modes.findIndex(m => m.name === 'Laura A/B');
+    const fresh = seedState().modes.find(m => m.name === 'Lower / Glutes (A/B)');
+    const idx = s.modes.findIndex(m => m.name === 'Lower / Glutes (A/B)');
     if (fresh) {
       if (idx >= 0) s.modes[idx] = fresh;
       else s.modes.splice(1, 0, fresh);
